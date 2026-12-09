@@ -754,11 +754,35 @@
 .console-diff__file:not([open]) > summary { border-bottom: 0; }
 .console-diff__note { margin: 0; padding: var(--space-2) var(--space-3); color: var(--color-text-tertiary); font-size: var(--font-size-sm); }
 .console-diff__raw { margin: 0; padding: var(--space-3); overflow-x: auto; font: var(--font-size-sm) / var(--line-height-code-sm) var(--font-mono); white-space: pre; }
+.console-diff__gutter { width: 1%; padding-inline: var(--space-0_5) !important; }
+.console-diff__comment-button {
+  display: inline-grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--color-accent-solid);
+  color: var(--color-accent-on-solid);
+  font: inherit;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+}
+.oq-diff__table tr:hover .console-diff__comment-button,
+.console-diff__comment-button:focus-visible,
+.console-diff__comment-button[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .console-diff__comment-button { opacity: 0.6; } }
+.console-diff__comment-row td { white-space: normal !important; padding: var(--space-2) var(--space-3) !important; background: var(--color-bg-canvas); }
+.console-diff__comment { display: grid; gap: var(--space-2); max-width: 48rem; font-family: var(--font-sans); }
+.console-diff__comment-input { width: 100%; resize: vertical; }
+.console-diff__comment-actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
 
 /* ---------- Automations and integrations (M8) ---------- */
 
 /* Where a task came from: a badge, what it points at, and a way back. */
-.console-source { display: inline-flex; align-items: center; gap: var(--space-1_5, 6px); vertical-align: middle; font-family: var(--font-sans, inherit); }
+.console-source { display: inline-flex; align-items: center; gap: var(--space-1_5, 6px); vertical-align: middle; font-family: var(--font-sans); }
 .console-source--link { color: var(--color-text-secondary); text-decoration: none; }
 .console-source--link:hover { color: var(--color-text-link); }
 .console-source .oq-mono { font-size: var(--font-size-sm); }
@@ -942,3 +966,13 @@
 .console-batch-table { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
 .console-batch-table th { text-align: left; color: var(--color-text-tertiary); font-weight: var(--font-weight-regular); padding: var(--space-1) var(--space-2); }
 .console-batch-table td { border-top: 1px solid var(--color-border-subtle); padding: var(--space-2); overflow-wrap: anywhere; }
+
+.console-compare__scroll { overflow-x: auto; }
+.console-compare { width: 100%; border-collapse: collapse; font-size: var(--font-size-sm); }
+.console-compare th,
+.console-compare td { padding: var(--space-1_5) var(--space-2); border-bottom: 1px solid var(--color-border-subtle); text-align: left; vertical-align: top; white-space: nowrap; }
+.console-compare thead th { color: var(--color-text-tertiary); font-weight: 500; }
+.console-compare tbody th { font-weight: 500; }
+.console-compare__marks { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.console-compare [data-verdict="pass"] { color: var(--color-diff-add-text); }
+.console-compare [data-verdict="fail"] { color: var(--color-diff-remove-text); }

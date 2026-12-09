@@ -29,8 +29,8 @@ export function apiControl(deps: ControlDeps): RunCommandPort {
       return { outcome: "cancelled" };
     },
 
-    async message(engineeringRunId, message, actor, actorPrincipalId) {
-      await recordGuidance(deps.pool, { engineeringRunId, actor, actorPrincipalId, message });
+    async message(engineeringRunId, message, actor, actorPrincipalId, anchor) {
+      await recordGuidance(deps.pool, { engineeringRunId, actor, actorPrincipalId, message, anchor: anchor ?? null });
       return { outcome: "queued" };
     },
 

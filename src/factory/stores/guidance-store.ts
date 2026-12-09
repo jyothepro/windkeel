@@ -3,19 +3,25 @@ import type { Queryable } from "../db/transaction.js";
 
 type Row = Record<string, unknown>;
 
-const SELECT = `select id, seq, at, actor, message, delivered_at, undeliverable_reason,
+const SELECT = `select id, seq, at, actor, message, anchor, delivered_at, undeliverable_reason,
                        delivery_attempts
                   from run_guidance`;
 
 export async function insertGuidanceRow(
   db: Queryable,
-  input: { engineeringRunId: string; actor: string; message: string; actorPrincipalId: string | null },
+  input: {
+    engineeringRunId: string;
+    actor: string;
+    message: string;
+    actorPrincipalId: string | null;
+    anchor: Record<string, unknown> | null;
+  },
 ): Promise<Row> {
   const { rows } = await db.query(
-    `insert into run_guidance (engineering_run_id, actor, message, actor_principal_id)
-       values ($1, $2, $3, $4)
-       returning id, seq, at, actor, message, delivered_at, undeliverable_reason, delivery_attempts`,
-    [input.engineeringRunId, input.actor, input.message, input.actorPrincipalId],
+    `insert into run_guidance (engineering_run_id, actor, message, actor_principal_id, anchor)
+       values ($1, $2, $3, $4, $5::jsonb)
+       returning id, seq, at, actor, message, anchor, delivered_at, undeliverable_reason, delivery_attempts`,
+    [input.engineeringRunId, input.actor, input.message, input.actorPrincipalId, input.anchor === null ? null : JSON.stringify(input.anchor)],
   );
   return rows[0]!;
 }
@@ -47,7 +53,7 @@ export async function bumpPendingGuidanceRows(db: Queryable, engineeringRunId: s
        where engineering_run_id = $1
          and delivered_at is null
          and undeliverable_reason is null
-       returning id, seq, actor, message`,
+       returning id, seq, actor, message, anchor`,
     [engineeringRunId],
   );
   return rows;

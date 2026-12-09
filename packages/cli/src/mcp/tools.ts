@@ -152,7 +152,23 @@ export const TOOLS: readonly ToolDefinition[] = [
       "Say something to the worker while it is working — for example, point it at an existing helper instead of a new one. IMPORTANT: guidance may change *how* the work is done, never *what* the run is for. The run is judged against acceptance criteria that were fixed when it started; a message that changes the goal leaves the verifier checking the old criteria against different work. To change the goal, cancel and submit a new task. Refused unless the run is IMPLEMENTING, REPAIRING or VERIFYING. This QUEUES the guidance: it becomes a new turn of the agent's session, and a turn cannot begin while one is running, so it arrives at the next turn boundary rather than immediately. Do not send the same guidance again because the next output looks unchanged — call windkeel_messages to see whether it was delivered.",
     inputSchema: {
       type: "object",
-      properties: { ...RUN_ID, message: { type: "string", description: "The guidance." } },
+      properties: {
+        ...RUN_ID,
+        message: { type: "string", description: "The guidance." },
+        anchor: {
+          type: "object",
+          description:
+            "Optional: make this a comment on one place in the run's diff, like a review comment. Line numbers are in the new version of the file (the + side of the diff); quote the line in excerpt so the worker can find it even if it has edited the file since.",
+          properties: {
+            path: { type: "string", description: "Repository-relative path of the file." },
+            line: { type: "integer", minimum: 1, description: "First line commented on." },
+            endLine: { type: "integer", minimum: 1, description: "Last line, for a range." },
+            excerpt: { type: "string", description: "The line or lines as you read them." },
+            candidateSha: { type: "string", description: "The candidate commit you were reading." },
+          },
+          required: ["path"],
+        },
+      },
       required: ["runId", "message"],
     },
     annotations: { destructiveHint: true },

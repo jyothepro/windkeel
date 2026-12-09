@@ -151,7 +151,11 @@ export default async function RunPage({ params, searchParams }: Props) {
                 What changed
               </h2>
               <Suspense key={target.turn ?? ""} fallback={<SkeletonLines lines={6} />}>
-                {target.turn ? <TurnChanges runId={id} taskId={taskId} turn={target.turn} /> : <Changes runId={id} taskId={taskId} />}
+                {target.turn ? (
+                  <TurnChanges runId={id} taskId={taskId} turn={target.turn} commentable={guidanceClosed === null} />
+                ) : (
+                  <Changes runId={id} taskId={taskId} commentable={guidanceClosed === null} />
+                )}
               </Suspense>
             </section>
           ) : null}
@@ -323,9 +327,9 @@ async function Decision({ runId, detail }: { runId: string; detail: RunDetail })
   );
 }
 
-async function Changes({ runId, taskId }: { runId: string; taskId: string }) {
+async function Changes({ runId, taskId, commentable }: { runId: string; taskId: string; commentable: boolean }) {
   const [diff, pr] = await Promise.all([getRunDiff(runId), pullRequestOf(runId, taskId)]);
-  if (!("unavailable" in diff)) return <DiffView diff={diff} pullRequestUrl={pr.url} />;
+  if (!("unavailable" in diff)) return <DiffView diff={diff} pullRequestUrl={pr.url} {...(commentable ? { commentRunId: runId } : {})} />;
   return (
     <p className="oq-muted" style={{ margin: 0 }}>
       {diff.unavailable}
@@ -339,7 +343,7 @@ async function Changes({ runId, taskId }: { runId: string; taskId: string }) {
   );
 }
 
-async function TurnChanges({ runId, taskId, turn }: { runId: string; taskId: string; turn: string }) {
+async function TurnChanges({ runId, taskId, turn, commentable }: { runId: string; taskId: string; turn: string; commentable: boolean }) {
   const [newest, pr, steps] = await Promise.all([getRunDiff(runId), pullRequestOf(runId, taskId), getRunAgentEvents(runId).catch(() => null)]);
   const whole = (
     <Link href={workspaceHref(runId, "changes")} scroll={false}>
@@ -378,7 +382,12 @@ async function TurnChanges({ runId, taskId, turn }: { runId: string; taskId: str
         </p>
       ) : null}
       {scope.diff.patch ? (
-        <DiffView diff={scope.diff} pullRequestUrl={pr.url} candidateLabel={own ? "this turn's candidate" : "the newest candidate"} />
+        <DiffView
+          diff={scope.diff}
+          pullRequestUrl={pr.url}
+          candidateLabel={own ? "this turn's candidate" : "the newest candidate"}
+          {...(commentable ? { commentRunId: runId } : {})}
+        />
       ) : (
         <p className="oq-muted" style={{ margin: 0 }}>
           None of the files this turn edited differ from the base branch in that candidate.

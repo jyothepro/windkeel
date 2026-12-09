@@ -198,7 +198,7 @@ Nothing in the policy, a role or a token can switch the verifier off: no permiss
 | `GET /v1/runs/{id}/diff` | The newest candidate's patch, inline, as the maker stored it. `?sha=` picks another; `candidates` lists them all. `409 no_candidate` before there is one, `409 no_patch` when it wasn't stored. |
 | `GET /v1/runs/{id}/evidence` | One entry per verification: `stored`, `pruned`, or `never_produced`. |
 | `GET /v1/runs/{id}/evidence/{path}` | `302` to a presigned URL, valid 5 minutes. |
-| `GET /v1/runs/{id}/messages` | Guidance sent to this run, and whether the maker heard it. |
+| `GET /v1/runs/{id}/messages` | Guidance sent to this run, and whether the maker heard it. A line comment carries its `anchor`; other messages have `anchor: null`. |
 | `GET /v1/repositories/{id}/secrets` | A repository's secret **names**, notes and authorship. Never a value. |
 | `GET /v1/runs/{id}/capture` | The files a capture stored, which outlive the sandbox for 30 days ([ADR-0015](adr/0015-evidence-retention-outcome-tiered-with-tombstones.md), amended). `state` is `stored`, `pruned` or `never_captured`, with `capturedAt`, `expiresAt`, `prunedAt` and `byteTotal`; a capture stored before migration 0037 is `stored` with null dates — the sweep does not know it. |
 | `GET /v1/runs/{id}/capture/{path}` | `302` to a presigned URL, valid 5 minutes. `409 capture_pruned` once retention has removed the capture. |
@@ -237,7 +237,7 @@ again" for something already done would make it mean nothing.
 | `POST /v1/runs` | `{ taskId, spendCapUsd?, wallClockCapSeconds?, models? }` — refused `409` while any run of that task is live, except one still in `CREATED`, which is handed over again rather than duplicated (not when `models` is given: that run would not be this request's). `models` is *Run again with…*: see [model policy](#model-policy). |
 | `POST /v1/runs/{id}/approve` | Same mechanism as `/windkeel approve`. |
 | `POST /v1/runs/{id}/cancel` | `{ reason? }` — same mechanism as `/windkeel cancel`. |
-| `POST /v1/runs/{id}/messages` | `{ message }` — guidance to a live maker. Answers `queued`. |
+| `POST /v1/runs/{id}/messages` | `{ message, anchor? }` — guidance to a live maker. Answers `queued`. `anchor` makes it a **line comment**: `{ path, line?, endLine?, excerpt?, candidateSha? }`, a repository-relative path, lines in the new version of the file (1-based, `endLine` ≥ `line`), the quoted line(s) (≤ 2000 characters) and the candidate read. The maker gets it in the same turn as other guidance, as "*actor* commented on *path* line *N*" with the quote, and is told to find the place by the quote if it has edited the file since. `400 invalid_anchor` names what is wrong. Guidance never reaches the verifier. |
 | `POST /v1/runs/{id}/takeover`, `/submit`, `/handback`, `/workspace/session` | `runs.takeover`, behind `WINDKEEL_TAKEOVER` — see [Take over, hand back, submit](#take-over-hand-back-submit). |
 | `POST /v1/repositories/{id}/secrets` | `{ key, value, note? }` — **`200`**, see below. |
 | `POST /v1/repositories/{id}/secrets/{key}/delete` | **`200`**, or `404` if there was no such name. |

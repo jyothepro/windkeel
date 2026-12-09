@@ -235,11 +235,20 @@ export interface RunSummary {
   prNumber: number | null;
 }
 
+export interface GuidanceAnchorInput {
+  path: string;
+  line?: number;
+  endLine?: number;
+  excerpt?: string;
+  candidateSha?: string;
+}
+
 export interface GuidanceEntry {
   id: string;
   at: string;
   actor: string;
   message: string;
+  anchor?: GuidanceAnchorInput | null;
   state: "queued" | "delivered" | "undeliverable" | "superseded";
   deliveredAt: string | null;
   undeliverableReason: string | null;

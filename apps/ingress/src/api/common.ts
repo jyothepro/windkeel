@@ -6,7 +6,7 @@ import type { SchemaGuard } from "@windkeel/factory/ops";
 import type { TaskModelOverride } from "@windkeel/factory/models";
 import { type Permission } from "@windkeel/factory/tenancy";
 import { FEED_START } from "@windkeel/factory/runs";
-import type { GuidanceRecord } from "@windkeel/factory/runs";
+import type { GuidanceAnchor, GuidanceRecord } from "@windkeel/factory/runs";
 import type { RailsOptions } from "@windkeel/factory/runs";
 import type { SandboxProvider } from "@windkeel/factory/sandbox";
 import type { HumanWorkspaceProvider } from "@windkeel/factory/sandbox";
@@ -147,6 +147,7 @@ export interface RunCommandPort {
     message: string,
     actor: string,
     actorPrincipalId?: string | null,
+    anchor?: GuidanceAnchor | null,
   ): Promise<{ outcome: string; reason?: string }>;
 
   listMessages(engineeringRunId: string, runState: string): Promise<GuidanceRecord[]>;
