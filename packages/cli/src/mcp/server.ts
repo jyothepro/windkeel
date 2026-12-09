@@ -1,6 +1,7 @@
 import type { Interface as ReadlineInterface } from "node:readline";
 import { createInterface } from "node:readline";
 import { WindkeelApi } from "../client/api.js";
+import type { GuidanceAnchorInput } from "../client/api.js";
 import { ApiError, adviceFor, effectivePermissions, presetFor } from "../client/api.js";
 import type { ToolDefinition } from "./tools.js";
 import { TOOLS, toolByName, toolsFor } from "./tools.js";
@@ -140,7 +141,7 @@ async function callTool(api: WindkeelApi, name: string, args: Record<string, unk
     case "windkeel_cancel":
       return api.cancel(runId(), args["reason"] === undefined ? undefined : String(args["reason"]));
     case "windkeel_guide":
-      return api.guide(runId(), String(args["message"]));
+      return api.guide(runId(), String(args["message"]), anchorArg(args["anchor"]));
     case "windkeel_messages":
       return api.messages(runId());
     case "windkeel_list_secrets":
@@ -231,4 +232,16 @@ export async function runMcpServer(options: { org?: string } = {}): Promise<numb
   );
   await serveMcp(api, io, createInterface({ input: process.stdin }), tools);
   return 0;
+}
+
+function anchorArg(value: unknown): GuidanceAnchorInput | undefined {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+  const raw = value as Record<string, unknown>;
+  if (typeof raw["path"] !== "string") return undefined;
+  const anchor: GuidanceAnchorInput = { path: raw["path"] };
+  if (typeof raw["line"] === "number") anchor.line = raw["line"];
+  if (typeof raw["endLine"] === "number") anchor.endLine = raw["endLine"];
+  if (typeof raw["excerpt"] === "string") anchor.excerpt = raw["excerpt"];
+  if (typeof raw["candidateSha"] === "string") anchor.candidateSha = raw["candidateSha"];
+  return anchor;
 }

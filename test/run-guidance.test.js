@@ -32,6 +32,7 @@ import {
   MAX_DELIVERY_ATTEMPTS,
   claimPendingGuidance,
   listGuidance,
+  parseGuidanceAnchor,
   recordGuidance,
   renderGuidance,
 } from "../dist/factory/run-guidance.js";
@@ -257,6 +258,81 @@ test("the rendered turn carries the constraint and attributes every message", { 
     text.indexOf("use the existing helper") < text.indexOf("and keep the public signature"),
     "order is meaning: a later message may correct an earlier one",
   );
+});
+
+// --- line comments: guidance anchored to a place in the diff ---------------
+
+test("an anchor is a path, optional lines, an excerpt and the candidate read; anything else is refused", () => {
+  assert.equal(parseGuidanceAnchor(undefined), null);
+  assert.equal(parseGuidanceAnchor(null), null);
+  assert.deepEqual(parseGuidanceAnchor({ path: " src/cart.ts ", line: 12, endLine: 12, excerpt: "const total = 0;", candidateSha: "ABCDEF1234" }), {
+    path: "src/cart.ts",
+    line: 12,
+    excerpt: "const total = 0;",
+    candidateSha: "abcdef1234",
+  });
+  assert.deepEqual(parseGuidanceAnchor({ path: "README.md" }), { path: "README.md" }, "a whole file is a place too");
+  assert.deepEqual(parseGuidanceAnchor({ path: "a.ts", line: 3, endLine: 9, excerpt: "  " }), { path: "a.ts", line: 3, endLine: 9 });
+  for (const [bad, why] of [
+    ["src/a.ts", /must be an object/],
+    [[], /must be an object/],
+    [{}, /path is required/],
+    [{ path: "" }, /path is required/],
+    [{ path: "a\u0000b" }, /control characters/],
+    [{ path: "x".repeat(1001) }, /longer than 1000/],
+    [{ path: "a.ts", line: 0 }, /whole number from 1/],
+    [{ path: "a.ts", line: 1.5 }, /whole number from 1/],
+    [{ path: "a.ts", line: "3" }, /whole number from 1/],
+    [{ path: "a.ts", endLine: 3 }, /needs anchor.line/],
+    [{ path: "a.ts", line: 5, endLine: 4 }, /before anchor.line/],
+    [{ path: "a.ts", excerpt: 7 }, /excerpt must be a string/],
+    [{ path: "a.ts", excerpt: "x".repeat(2001) }, /longer than 2000/],
+    [{ path: "a.ts", candidateSha: "not-a-sha" }, /hex commit id/],
+  ]) {
+    assert.throws(() => parseGuidanceAnchor(bad), (err) => err.code === "invalid_anchor" && why.test(err.message), JSON.stringify(bad));
+  }
+});
+
+test("a line comment says where it is, quotes the line, and warns the number may have moved", () => {
+  const text = renderGuidance([
+    { id: "1", actor: "operator", message: "use the existing helper" },
+    { id: "2", actor: "jyo", message: "this should be a const", anchor: { path: "src/cart.ts", line: 12, excerpt: "let total = 0;", candidateSha: "abcdef1234567890" } },
+    { id: "3", actor: "jyo", message: "split this block", anchor: { path: "src/cart.ts", line: 20, endLine: 31 } },
+    { id: "4", actor: "jyo", message: "rename the file", anchor: { path: "src/old.ts" } },
+  ]);
+  assert.ok(text.startsWith(GUIDANCE_PREAMBLE), "the how-not-what rule still leads");
+  assert.match(text, /find the place by the quoted line rather than trusting the number/);
+  assert.match(text, /operator said:\nuse the existing helper/, "an unanchored message reads as before");
+  assert.match(text, /jyo commented on src\/cart\.ts line 12 \(as of abcdef123456\):\n> let total = 0;\nthis should be a const/);
+  assert.match(text, /jyo commented on src\/cart\.ts lines 20-31:\nsplit this block/);
+  assert.match(text, /jyo commented on src\/old\.ts:\nrename the file/);
+  assert.doesNotMatch(renderGuidance([{ id: "1", actor: "o", message: "m" }]), /quoted line/, "no anchor, no note about anchors");
+});
+
+test("a line comment is stored, listed and delivered at the turn boundary with its place", { skip }, async () => {
+  await withSchema(async (pool) => {
+    const { runId, agentRunId } = await seedRun(pool);
+    await recordGuidance(pool, { engineeringRunId: runId, actor: "operator", message: "plain" });
+    const anchor = { path: "src/cart.ts", line: 12, endLine: 14, excerpt: "let total = 0;", candidateSha: "abc1234" };
+    const recorded = await recordGuidance(pool, { engineeringRunId: runId, actor: "jyo", message: "make it a const", anchor });
+    assert.deepEqual(recorded.anchor, anchor);
+
+    const listed = await listGuidance(pool, runId, "IMPLEMENTING");
+    assert.deepEqual(listed.map((row) => row.anchor), [null, anchor]);
+
+    const worker = new TurnWorker({ endsAfter: 1 });
+    await pollSession(makeDeps(pool, worker), makeContext(runId), { id: "turns-1" }, agentRunId);
+    assert.equal(worker.sent.length, 1, "a comment rides the same turn as the rest of the guidance");
+    assert.match(worker.sent[0].text, /operator said:\nplain/);
+    assert.match(worker.sent[0].text, /jyo commented on src\/cart\.ts lines 12-14 \(as of abc1234\):\n> let total = 0;\nmake it a const/);
+    assert.deepEqual((await listGuidance(pool, runId, "IMPLEMENTING")).map((row) => row.state), ["delivered", "delivered"]);
+
+    await assert.rejects(
+      pool.query(`insert into run_guidance (engineering_run_id, actor, message, anchor) values ($1, 'x', 'y', '{"line": 1}'::jsonb)`, [runId]),
+      /run_guidance_anchor_check/,
+      "the table refuses an anchor with no path even if ingress were bypassed",
+    );
+  });
 });
 
 // --- delivery at a turn boundary -------------------------------------------

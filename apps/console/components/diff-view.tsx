@@ -1,4 +1,5 @@
 import { parsePatch, type PatchFile } from "../lib/patch.ts";
+import { CommentableRow } from "./diff-comment.tsx";
 import { shortSha } from "../lib/format.ts";
 import type { RunDiff } from "../lib/types.ts";
 
@@ -9,10 +10,12 @@ export function DiffView({
   diff,
   pullRequestUrl,
   candidateLabel,
+  commentRunId,
 }: {
   diff: RunDiff;
   pullRequestUrl: string | null;
   candidateLabel?: string;
+  commentRunId?: string;
 }) {
   const files = parsePatch(diff.patch);
   const additions = files.reduce((n, f) => n + f.additions, 0);
@@ -32,11 +35,16 @@ export function DiffView({
           </>
         ) : null}
       </p>
+      {commentRunId ? (
+        <p className="console-guidance-rule" data-diff-commentable>
+          Press + beside a line to leave the maker a comment on it. It arrives at the next turn, like any guidance.
+        </p>
+      ) : null}
       {diff.truncated ? (
         <p className="console-guidance-rule">The stored patch hit its 2MB limit and is incomplete. The branch has the whole change.</p>
       ) : null}
       {files.length > 0 ? (
-        files.map((f) => <FileDiff key={f.path} file={f} />)
+        files.map((f) => <FileDiff key={f.path} file={f} comment={commentRunId ? { runId: commentRunId, candidateSha: diff.candidateSha } : null} />)
       ) : diff.patch.trim() ? (
         <pre className="oq-terminal console-diff__raw">{diff.patch}</pre>
       ) : (
@@ -46,7 +54,7 @@ export function DiffView({
   );
 }
 
-function FileDiff({ file }: { file: PatchFile }) {
+function FileDiff({ file, comment }: { file: PatchFile; comment: { runId: string; candidateSha: string } | null }) {
   const lines = file.hunks.reduce((n, h) => n + h.lines.length + 1, 0);
   let budget = RENDER_LINES;
   return (
@@ -71,9 +79,18 @@ function FileDiff({ file }: { file: PatchFile }) {
                 budget -= shown.length + 1;
                 return [
                   <tr key={`h${h}`} className="oq-diff__row--hunk">
-                    <td colSpan={3}>{hunk.header}</td>
+                    <td colSpan={comment ? 4 : 3}>{hunk.header}</td>
                   </tr>,
-                  ...shown.map((line, i) => (
+                  ...shown.map((line, i) => comment ? (
+                    <CommentableRow
+                      key={`h${h}l${i}`}
+                      runId={comment.runId}
+                      path={file.path}
+                      candidateSha={comment.candidateSha}
+                      line={line}
+                      className={line.kind === "add" ? "oq-diff__row--add" : line.kind === "remove" ? "oq-diff__row--remove" : undefined}
+                    />
+                  ) : (
                     <tr key={`h${h}l${i}`} className={line.kind === "add" ? "oq-diff__row--add" : line.kind === "remove" ? "oq-diff__row--remove" : undefined}>
                       <td className="oq-diff__num">{line.oldNumber ?? ""}</td>
                       <td className="oq-diff__num">{line.newNumber ?? ""}</td>

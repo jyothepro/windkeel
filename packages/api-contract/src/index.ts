@@ -20,6 +20,7 @@ export type {
   ErrorBody,
   EventPage,
   EventTail,
+  GuidanceAnchor,
   GuidanceMessage,
   Page,
   RepositorySecret,

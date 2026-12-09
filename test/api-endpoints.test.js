@@ -525,6 +525,44 @@ test("a run that ends first reports its guidance superseded, never still queued"
   );
 });
 
+test("a line comment is guidance with a place: stored, listed with its anchor, and bad anchors refused", { skip }, async () => {
+  await withApi(
+    async ({ pool, call, run }) => {
+      await advanceRun(pool, run.id, "CLASSIFYING");
+      await advanceRun(pool, run.id, "PLANNING");
+      await advanceRun(pool, run.id, "PROVISIONING");
+      await advanceRun(pool, run.id, "IMPLEMENTING");
+
+      const anchor = { path: "src/cart.ts", line: 12, excerpt: "let total = 0;", candidateSha: "abc1234" };
+      const sent = await call("POST", `/v1/runs/${run.id}/messages`, { body: { message: "make this a const", anchor } });
+      assert.equal(sent.status, 202);
+      assert.equal(sent.body.outcome, "queued");
+
+      const bad = await call("POST", `/v1/runs/${run.id}/messages`, { body: { message: "x", anchor: { path: "a.ts", line: -1 } } });
+      assert.equal(bad.status, 400);
+      assert.equal(bad.body.code, "invalid_anchor");
+      const noPath = await call("POST", `/v1/runs/${run.id}/messages`, { body: { message: "x", anchor: "src/a.ts:3" } });
+      assert.equal(noPath.status, 400);
+      assert.equal(noPath.body.code, "invalid_anchor");
+
+      const plain = await call("POST", `/v1/runs/${run.id}/messages`, { body: { message: "and run the tests", anchor: null } });
+      assert.equal(plain.status, 202, "a null anchor is a message about the whole change");
+
+      const listed = await call("GET", `/v1/runs/${run.id}/messages`);
+      assert.equal(listed.status, 200);
+      assert.deepEqual(
+        listed.body.items.map((item) => [item.message, item.anchor]),
+        [
+          ["make this a const", anchor],
+          ["and run the tests", null],
+        ],
+        "a refused anchor wrote nothing",
+      );
+    },
+    (pool) => ({ control: realControl(pool) }),
+  );
+});
+
 test("an empty message is refused before it reaches a worker", { skip }, async () => {
   await withApi(async ({ call, run }) => {
     const result = await call("POST", `/v1/runs/${run.id}/messages`, { body: { message: "   " } });
