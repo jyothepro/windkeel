@@ -1,10 +1,11 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 import { ModelPickerFields } from "../../../../components/model-picker.tsx";
 import { PlaybookPicker } from "../../../../components/playbook-picker.tsx";
 import type { PlaybookOption } from "../../../../lib/playbooks.ts";
 import type { ModelPicker } from "../../../../lib/model-picker.ts";
+import { buildPromptLink, type PromptPrefill } from "../../../../lib/prompt-link.ts";
 import { fileTask, type FileTaskState } from "./actions.ts";
 
 const AUTONOMY = [
@@ -44,18 +45,52 @@ export function FileTaskForm({
   picker = null,
   pairMode = false,
   playbooks = null,
+  prefill = null,
 }: {
   repositories: Array<{ id: string; fullName: string }>;
   compact?: boolean;
   pairMode?: boolean;
   picker?: ModelPicker | null;
   playbooks?: PlaybookOption[] | null;
+  prefill?: PromptPrefill | null;
 }) {
   const [state, action, pending] = useActionState<FileTaskState, FormData>(fileTask, { error: null, field: null });
   const err = (field: FileTaskState["field"]) => (state.field === field ? state.error : null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const copyLink = async () => {
+    const form = formRef.current;
+    if (!form) return;
+    const data = new FormData(form);
+    const repositoryId = String(data.get("repositoryId") ?? "");
+    const url = buildPromptLink(window.location.origin, {
+      change: String(data.get("change") ?? ""),
+      title: String(data.get("title") ?? ""),
+      link: String(data.get("link") ?? ""),
+      repository: repositories.find((r) => r.id === repositoryId)?.fullName ?? null,
+      riskLevel: String(data.get("riskLevel") ?? "medium"),
+      playbook: String(data.get("playbook") ?? ""),
+    });
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(url);
+    } catch {
+      setCopied(url);
+    }
+  };
 
   return (
-    <form action={action} className="console-composer-form">
+    <form ref={formRef} action={action} className="console-composer-form">
+      {prefill?.notes.length ? (
+        <div className="console-guidance-rule" role="status" data-prompt-link-notes>
+          {prefill.notes.map((n) => (
+            <p key={n} style={{ margin: 0 }}>
+              {n}
+            </p>
+          ))}
+        </div>
+      ) : null}
       <div className="oq-field">
         <label className="console-ask" htmlFor="change">
           What should Windkeel change?
@@ -65,6 +100,7 @@ export function FileTaskForm({
           name="change"
           className="oq-input"
           rows={compact ? 4 : 7}
+          defaultValue={prefill?.change ?? ""}
           placeholder={"When a merge lands after a run's execution has ended, adopt the run instead of dropping the merge.\n\nDone when: the run ends COMPLETED, its evidence is kept, and a test covers the late merge."}
           aria-invalid={err("change") ? true : undefined}
           aria-describedby={err("change") ? "change-error" : "change-hint"}
@@ -86,7 +122,7 @@ export function FileTaskForm({
           <label className="oq-field__label" htmlFor="repositoryId">
             Repository
           </label>
-          <select id="repositoryId" name="repositoryId" className="oq-input" defaultValue={repositories[0]?.id}>
+          <select id="repositoryId" name="repositoryId" className="oq-input" defaultValue={prefill?.repositoryId ?? repositories[0]?.id}>
             {repositories.map((r) => (
               <option key={r.id} value={r.id}>
                 {r.fullName}
@@ -103,6 +139,7 @@ export function FileTaskForm({
             name="link"
             className="oq-input"
             inputMode="url"
+            defaultValue={prefill?.link ?? ""}
             placeholder="https://github.com/…/issues/261"
             aria-invalid={err("link") ? true : undefined}
             aria-describedby={err("link") ? "link-error" : undefined}
@@ -115,7 +152,7 @@ export function FileTaskForm({
         </div>
       </div>
 
-      {playbooks && playbooks.length > 1 && !compact ? <PlaybookPicker options={playbooks} idPrefix="new" /> : null}
+      {playbooks && playbooks.length > 1 && !compact ? <PlaybookPicker options={playbooks} idPrefix="new" initial={prefill?.playbook ?? ""} /> : null}
 
       {picker && !compact ? <ModelPickerFields picker={picker} idPrefix="new" /> : null}
       {pairMode && !compact ? <ModeFields idPrefix="new" /> : null}
@@ -125,7 +162,7 @@ export function FileTaskForm({
         </p>
       ) : null}
 
-      <details className="console-disclosure">
+      <details className="console-disclosure" open={prefill && (prefill.title || prefill.riskLevel !== "medium") ? true : undefined}>
         <summary>
           <span className="console-disclosure__title">More options</span>
           <span className="console-meta">{picker && compact ? "Model, name, how much Windkeel does on its own" : "Name, how much Windkeel does on its own"}</span>
@@ -137,13 +174,13 @@ export function FileTaskForm({
             <label className="oq-field__label" htmlFor="title">
               Name <span className="console-meta">optional — the first line is used if blank</span>
             </label>
-            <input id="title" name="title" className="oq-input" />
+            <input id="title" name="title" className="oq-input" defaultValue={prefill?.title ?? ""} />
           </div>
           <fieldset className="console-choice">
             <legend className="oq-field__label">How much should Windkeel do on its own?</legend>
             {AUTONOMY.map((a) => (
               <label key={a.value} className="console-choice__item">
-                <input type="radio" name="riskLevel" value={a.value} defaultChecked={a.value === "medium"} />
+                <input type="radio" name="riskLevel" value={a.value} defaultChecked={a.value === (prefill?.riskLevel ?? "medium")} />
                 <span>
                   <span className="console-choice__label">{a.label}</span>
                   <span className="console-choice__detail">{a.detail}</span>
@@ -179,7 +216,18 @@ export function FileTaskForm({
           {pending ? <span className="oq-spinner" aria-hidden="true" /> : null}
           Give Windkeel the task
         </button>
+        {!compact ? (
+          <button type="button" className="oq-button oq-button--ghost oq-button--lg" onClick={() => void copyLink()} data-copy-prompt-link>
+            Copy as link
+          </button>
+        ) : null}
       </div>
+      {copied ? (
+        <p className="oq-field__hint" role="status" data-prompt-link={copied} style={{ margin: 0, overflowWrap: "anywhere" }}>
+          Copied. Anyone in this organization who opens it gets this form filled in, and nothing is filed until they press the button:{" "}
+          <span className="oq-mono">{copied}</span>
+        </p>
+      ) : null}
     </form>
   );
 }

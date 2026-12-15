@@ -1,4 +1,4 @@
-import type { CommandAck, WindkeelApi, RunEvent, RunSummary, SelfView } from "../client/api.js";
+import type { CommandAck, GuidanceAnchorInput, WindkeelApi, RunEvent, RunSummary, SelfView } from "../client/api.js";
 import { ApiError, adviceFor } from "../client/api.js";
 
 export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [--task <uuid>] [--limit <n>] [--json]
@@ -23,8 +23,9 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
   windkeel cancel <run-id> [--reason <text>]
       The same two commands as "/windkeel approve" and "/windkeel cancel" in a GitHub comment.
 
-  windkeel say <run-id> <message>
-      Queue guidance for a live maker. It may change *how* the work is done, never *what*
+  windkeel say <run-id> <message> [--at <path>[:<line>[-<end>]]]
+      Queue guidance for a live maker. With --at it is a comment on that place in the
+      change (a file, a line, or a range of lines), as if left on the diff. It may change *how* the work is done, never *what*
       the run is for — the criteria are the contract, and changing them means approval
       again. Refused unless a maker is listening.
 
@@ -401,13 +402,24 @@ export async function cancelCommand(
   return reportAck(io, () => api.cancel(runId, reason), "Cancelling");
 }
 
+export function parseAnchorFlag(value: string): GuidanceAnchorInput | null {
+  const match = /^(.+?)(?::(\d+)(?:-(\d+))?)?$/.exec(value.trim());
+  if (!match || !match[1]) return null;
+  const anchor: GuidanceAnchorInput = { path: match[1] };
+  if (match[2] !== undefined) anchor.line = Number(match[2]);
+  if (match[3] !== undefined) anchor.endLine = Number(match[3]);
+  if (anchor.line === 0 || (anchor.endLine !== undefined && anchor.line !== undefined && anchor.endLine < anchor.line)) return null;
+  return anchor;
+}
+
 export async function sayCommand(
   api: WindkeelApi,
   io: RemoteIo,
   runId: string,
   message: string,
+  anchor?: GuidanceAnchorInput,
 ): Promise<number> {
-  const code = await reportAck(io, () => api.guide(runId, message), "Queued for");
+  const code = await reportAck(io, () => api.guide(runId, message, anchor), "Queued for");
   if (code === 0) {
     io.out(
       "The maker gets this at its next turn boundary — the rest of the turn it is in, plus up to " +
@@ -433,7 +445,7 @@ export async function messagesCommand(
     return 0;
   }
   for (const entry of page.items) {
-    io.out(`${entry.at}  ${entry.actor}  [${entry.state}]`);
+    io.out(`${entry.at}  ${entry.actor}  [${entry.state}]${entry.anchor ? `  on ${anchorLabel(entry.anchor)}` : ""}`);
     for (const line of entry.message.split("\n")) io.out(`  ${line}`);
     if (entry.state === "undeliverable") io.out(`  → not delivered: ${entry.undeliverableReason}`);
     if (entry.state === "superseded") {
@@ -442,6 +454,12 @@ export async function messagesCommand(
     io.out("");
   }
   return 0;
+}
+
+function anchorLabel(anchor: GuidanceAnchorInput): string {
+  if (anchor.line === undefined) return anchor.path;
+  if (anchor.endLine !== undefined && anchor.endLine !== anchor.line) return `${anchor.path}:${anchor.line}-${anchor.endLine}`;
+  return `${anchor.path}:${anchor.line}`;
 }
 
 export async function secretsCommand(

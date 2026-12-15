@@ -13,6 +13,7 @@ import {
   deleteSecretCommand,
   formatEvent,
   messagesCommand,
+  parseAnchorFlag,
   queueCommand,
   runsCommand,
   sayCommand,
@@ -420,6 +421,53 @@ test("windkeel messages distinguishes queued from superseded", { skip }, async (
       /never delivered/,
       "a state name alone reads as jargon; the consequence is the message",
     );
+  });
+});
+
+test("windkeel say --at reads a file, a line or a range, and refuses anything else", () => {
+  assert.deepEqual(parseAnchorFlag("src/cart.ts"), { path: "src/cart.ts" });
+  assert.deepEqual(parseAnchorFlag("src/cart.ts:12"), { path: "src/cart.ts", line: 12 });
+  assert.deepEqual(parseAnchorFlag("src/cart.ts:12-20"), { path: "src/cart.ts", line: 12, endLine: 20 });
+  assert.deepEqual(parseAnchorFlag("C:/odd:path.ts:3"), { path: "C:/odd:path.ts", line: 3 }, "only the last :N is a line");
+  assert.equal(parseAnchorFlag("src/cart.ts:0"), null);
+  assert.equal(parseAnchorFlag("src/cart.ts:9-3"), null);
+  assert.equal(parseAnchorFlag(""), null);
+});
+
+test("windkeel say --at leaves a line comment, and windkeel messages shows where it was left", { skip }, async () => {
+  await withCli(async ({ pool, api, run }) => {
+    await reachImplementing(pool, run.id);
+    const { io } = collect();
+    assert.equal(await sayCommand(api, io, run.id, "make this a const", parseAnchorFlag("src/cart.ts:12-14")), 0);
+    await sayCommand(api, io, run.id, "and the tests");
+
+    const shown = collect();
+    assert.equal(await messagesCommand(api, shown.io, run.id), 0);
+    const printed = shown.lines.join("\n");
+    assert.match(printed, /\[queued\]  on src\/cart\.ts:12-14\n  make this a const/);
+    assert.doesNotMatch(printed, /\[queued\]  on [^\n]*\n  and the tests/, "a plain message names no place");
+
+    const json = collect();
+    await messagesCommand(api, json.io, run.id, true);
+    assert.deepEqual(JSON.parse(json.lines.join("\n")).items[0].anchor, { path: "src/cart.ts", line: 12, endLine: 14 });
+  });
+});
+
+test("the MCP guide tool takes an anchor and passes it through", { skip }, async () => {
+  await withCli(async ({ pool, api, run }) => {
+    await reachImplementing(pool, run.id);
+    const tool = TOOLS.find((t) => t.name === "windkeel_guide");
+    assert.deepEqual(tool.inputSchema.required, ["runId", "message"], "the anchor stays optional");
+    assert.equal(tool.inputSchema.properties.anchor.required[0], "path");
+    const reply = await handleMcpMessage(api, {
+      jsonrpc: "2.0",
+      id: 41,
+      method: "tools/call",
+      params: { name: "windkeel_guide", arguments: { runId: run.id, message: "rename this", anchor: { path: "src/a.ts", line: 3, excerpt: "function f() {" } } },
+    });
+    assert.equal(reply.result.isError, false);
+    const listed = await api.messages(run.id);
+    assert.deepEqual(listed.items[0].anchor, { path: "src/a.ts", line: 3, excerpt: "function f() {" });
   });
 });
 

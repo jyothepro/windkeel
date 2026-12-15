@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { verifierSentence, type PlaybookOption } from "../lib/playbooks.ts";
 
-export function PlaybookPicker({ options, idPrefix }: { options: PlaybookOption[]; idPrefix: string }) {
-  const [value, setValue] = useState("");
+export function PlaybookPicker({ options, idPrefix, initial = "" }: { options: PlaybookOption[]; idPrefix: string; initial?: string }) {
+  const [value, setValue] = useState(initial);
   const chosen = options.find((o) => o.value === value) ?? null;
   const verifier = chosen ? verifierSentence(chosen.verifier) : null;
   const id = `${idPrefix}-playbook`;

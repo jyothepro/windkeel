@@ -1,5 +1,5 @@
 import { runInOrganization, runRepositoryGranted } from "@windkeel/factory/tenancy";
-import { TERMINAL_STATES } from "@windkeel/factory/runs";
+import { GuidanceAnchorError, TERMINAL_STATES, parseGuidanceAnchor, type GuidanceAnchor } from "@windkeel/factory/runs";
 import { type ApiDeps, type ApiResult, type Scope, acted, auditAfter, badRequest, commandResult, conflict, notFound, repositoryNoLongerGranted, stringField } from "./common.js";
 
 export async function approveRun(deps: ApiDeps, scope: Scope, runId: string): Promise<ApiResult> {
@@ -43,6 +43,13 @@ export async function sendRunMessage(
   if (message === undefined || message.trim() === "") {
     return badRequest("message is required and may not be empty", "missing_message");
   }
+  let anchor: GuidanceAnchor | null;
+  try {
+    anchor = parseGuidanceAnchor(body && typeof body === "object" ? (body as Record<string, unknown>)["anchor"] : undefined);
+  } catch (err) {
+    if (err instanceof GuidanceAnchorError) return badRequest(err.message, err.code);
+    throw err;
+  }
   if (TERMINAL_STATES.has(exists.status)) {
     return conflict(`run is ${exists.status}; nothing is listening`, "run_terminal");
   }
@@ -52,7 +59,7 @@ export async function sendRunMessage(
       "maker_not_listening",
     );
   }
-  const result = await deps.control.message(runId, message, scope.actor, scope.principalId);
+  const result = await deps.control.message(runId, message, scope.actor, scope.principalId, anchor);
   return commandResult(deps, runId, result);
 }
 

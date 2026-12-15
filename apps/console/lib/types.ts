@@ -33,6 +33,7 @@ export type {
   EvidenceEntry,
   KeySource,
   CostBreakdown,
+  GuidanceAnchor,
   GuidanceMessage,
   RepositorySecret,
   Self,

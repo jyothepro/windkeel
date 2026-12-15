@@ -13,6 +13,7 @@ import {
   setSecretCommand,
   printRefusal,
   runsCommand,
+  parseAnchorFlag,
   sayCommand,
   showCommand,
   submitCommand,
@@ -472,7 +473,14 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
             process.stderr.write("windkeel say needs a message\n");
             return 2;
           }
-          return await sayCommand(api, consoleIo, runId, message);
+          const at = stringFlag(args, "at");
+          if (at === undefined) return await sayCommand(api, consoleIo, runId, message);
+          const anchor = parseAnchorFlag(at);
+          if (!anchor) {
+            process.stderr.write("windkeel say --at takes <path>, <path>:<line> or <path>:<line>-<end>\n");
+            return 2;
+          }
+          return await sayCommand(api, consoleIo, runId, message, anchor);
         }
         const poll = stringFlag(args, "poll");
         return await watchCommand(api, consoleIo, runId, {

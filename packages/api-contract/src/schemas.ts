@@ -260,12 +260,22 @@ export type BatchItem = z.infer<typeof BatchItemSchema>;
 export const BatchDetailSchema = z.object({ batch: BatchViewSchema, items: z.array(BatchItemSchema) });
 export type BatchDetail = z.infer<typeof BatchDetailSchema>;
 
+export const GuidanceAnchorSchema = z.object({
+  path: z.string(),
+  line: z.number().int().positive().optional(),
+  endLine: z.number().int().positive().optional(),
+  excerpt: z.string().optional(),
+  candidateSha: z.string().optional(),
+});
+export type GuidanceAnchor = z.infer<typeof GuidanceAnchorSchema>;
+
 export const GuidanceMessageSchema = z.object({
   id: z.string(),
   cursor: z.string(),
   at: z.string(),
   actor: z.string(),
   message: z.string(),
+  anchor: GuidanceAnchorSchema.nullable().optional(),
   state: z.enum(["queued", "delivered", "undeliverable", "superseded"]),
   deliveredAt: z.string().nullable(),
   undeliverableReason: z.string().nullable(),

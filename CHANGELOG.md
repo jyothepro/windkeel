@@ -3,6 +3,14 @@
 All notable changes to the `windkeel` CLI, the GitHub Action and the verification engine.
 The factory and the managed service are versioned by deployment, not here.
 
+## Unreleased
+
+### The CLI
+
+- `windkeel say <run-id> <message> --at <path>[:<line>[-<end>]]` leaves a line comment: guidance
+  tied to a file, a line or a range of the run's change. `windkeel messages` shows where each
+  comment was left. The MCP `windkeel_guide` tool takes the same `anchor`.
+
 ## 0.2.0 — first public release
 
 The first release published to npm as `windkeel`, under the PolyForm Noncommercial License

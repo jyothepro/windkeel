@@ -195,6 +195,7 @@ windkeel show <run-id>
 windkeel watch <run-id>              # follow to the end; exit 1 if it did not complete cleanly
 windkeel attempts <run-id>           # the repair history
 windkeel say <run-id> use the existing retry helper
+windkeel say <run-id> this should reuse retry.ts --at src/fetch.ts:42   # a line comment
 windkeel approve <run-id>
 windkeel submit --repo <uuid> --title "Fix the gauge" --description @task.md
 ```

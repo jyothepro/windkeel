@@ -14,6 +14,7 @@ import {
   submitRun,
   takeoverRun,
 } from "../../../../lib/api.ts";
+import type { GuidanceAnchor } from "../../../../lib/types.ts";
 import { modelsFromForm } from "../../../../lib/model-picker.ts";
 
 export type CommandResult = { ok: true; runId?: string } | { ok: false; code: string; message: string };
@@ -41,8 +42,8 @@ export async function cancel(runId: string, reason: string): Promise<CommandResu
   return command(runId, () => cancelRun(runId, reason || undefined));
 }
 
-export async function guide(runId: string, message: string): Promise<CommandResult> {
-  return command(runId, () => sendGuidance(runId, message));
+export async function guide(runId: string, message: string, anchor?: GuidanceAnchor): Promise<CommandResult> {
+  return command(runId, () => sendGuidance(runId, message, anchor));
 }
 
 export async function runAgain(runId: string, taskId: string): Promise<CommandResult> {

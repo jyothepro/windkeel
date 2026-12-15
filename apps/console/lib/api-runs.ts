@@ -9,6 +9,7 @@ import type { BatchDetail, BatchView } from "./batches.ts";
 import type {
   Accepted,
   CostBreakdown,
+  GuidanceAnchor,
   GuidanceMessage,
   RepositorySecret,
   EvidenceEntry,
@@ -298,8 +299,8 @@ export async function cancelRun(id: string, reason?: string): Promise<Accepted> 
   return live() ? request("POST", `/runs/${encodeURIComponent(id)}/cancel`, { reason }) : fixtureRefusal();
 }
 
-export async function sendGuidance(id: string, message: string): Promise<Accepted> {
-  return live() ? request("POST", `/runs/${encodeURIComponent(id)}/messages`, { message }) : fixtureRefusal();
+export async function sendGuidance(id: string, message: string, anchor?: GuidanceAnchor): Promise<Accepted> {
+  return live() ? request("POST", `/runs/${encodeURIComponent(id)}/messages`, anchor ? { message, anchor } : { message }) : fixtureRefusal();
 }
 
 export async function takeoverRun(id: string): Promise<Accepted> {

@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { RunComparison } from "../../../../components/run-comparison.tsx";
 import { RunList } from "../../../../components/run-list.tsx";
 import { PlaybookBadge, SourceBadge } from "../../../../components/source-badge.tsx";
-import { getTask, listAllRepositories, listRuns, openableTabs } from "../../../../lib/api.ts";
+import { getRun, getTask, listAllRepositories, listRuns, openableTabs } from "../../../../lib/api.ts";
+import { COMPARE_LIMIT, compareRuns } from "../../../../lib/run-compare.ts";
+import Link from "next/link";
+import type { RunSummary } from "../../../../lib/types.ts";
 import { time } from "../../../../lib/format.ts";
 
 export const metadata: Metadata = { title: "Task" };
@@ -25,6 +29,13 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
             <span>risk {task.riskLevel}</span>
           </div>
         </div>
+        <Link
+          className="oq-button oq-button--ghost oq-button--sm"
+          data-file-similar
+          href={similarTaskHref(task, repos.items.find((r) => r.id === task.repositoryId)?.fullName ?? task.repositoryId)}
+        >
+          File a similar task
+        </Link>
       </header>
 
       <section className="console-section">
@@ -46,10 +57,31 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{task.description}</p>
       </section>
 
+      {runs.items.length >= 2 ? (
+        <section className="console-section" aria-labelledby="compare" data-run-comparison>
+          <h3 id="compare">Compare runs</h3>
+          <Comparison runs={runs.items} />
+        </section>
+      ) : null}
+
       <section className="console-section">
         <h3>Runs</h3>
         {runs.items.length ? <RunList runs={runs.items} repositories={repos.items} /> : <p className="oq-muted">No runs yet.</p>}
       </section>
     </main>
   );
+}
+
+async function Comparison({ runs }: { runs: RunSummary[] }) {
+  const newest = [...runs].sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).slice(0, COMPARE_LIMIT);
+  const details = (await Promise.all(newest.map((r) => getRun(r.id).catch(() => null)))).filter((d) => d !== null);
+  if (details.length < 2) return <p className="oq-muted">Couldn&rsquo;t read enough of these runs to compare them.</p>;
+  return <RunComparison rows={compareRuns(details)} omitted={runs.length - newest.length} />;
+}
+
+function similarTaskHref(task: { title: string; description: string; riskLevel: string; playbook?: { slug?: string } | null }, repository: string): string {
+  const params = new URLSearchParams({ repository, title: task.title, change: task.description.slice(0, 8000) });
+  if (task.riskLevel !== "medium") params.set("risk", task.riskLevel);
+  if (task.playbook?.slug) params.set("playbook", task.playbook.slug);
+  return `/tasks/new?${params.toString()}`;
 }

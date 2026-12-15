@@ -67,8 +67,11 @@ export {
   parseEventKinds,
 } from "../factory/run-events.js";
 export {
+  GuidanceAnchor,
+  GuidanceAnchorError,
   GuidanceRecord,
   listGuidance,
+  parseGuidanceAnchor,
   recordGuidance,
 } from "../factory/run-guidance.js";
 export {

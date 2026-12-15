@@ -17,6 +17,7 @@ import type {
   CreditStatement,
   DeviceAuthorization,
   EventPage,
+  GuidanceAnchorInput,
   GuidanceEntry,
   IntegrationRouteView,
   IntegrationView,
@@ -63,6 +64,7 @@ export type {
   WebhookEndpointView,
   IntegrationRouteView,
   RunSummary,
+  GuidanceAnchorInput,
   GuidanceEntry,
   SecretEntry,
   CommandAck,
@@ -367,8 +369,8 @@ export class WindkeelApi {
     return this.post<CommandAck>(`/v1/runs/${runId}/cancel`, reason === undefined ? undefined : { reason });
   }
 
-  guide(runId: string, message: string) {
-    return this.post<CommandAck>(`/v1/runs/${runId}/messages`, { message });
+  guide(runId: string, message: string, anchor?: GuidanceAnchorInput) {
+    return this.post<CommandAck>(`/v1/runs/${runId}/messages`, anchor ? { message, anchor } : { message });
   }
 
   messages(runId: string): Promise<Page<GuidanceEntry>> {
