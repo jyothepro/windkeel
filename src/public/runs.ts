@@ -59,6 +59,16 @@ export {
 } from "../factory/maker-screenshots.js";
 export { parseScreenshotElements } from "../factory/maker-screenshot-elements.js";
 export {
+  AttachmentObjects,
+  TASK_ATTACHMENT_MAX_BYTES,
+  TASK_ATTACHMENT_MAX_COUNT,
+  TaskAttachment,
+  attachmentObjects,
+  listTaskAttachments,
+  parseAttachmentIds,
+  uploadTaskAttachment,
+} from "../factory/task-attachments.js";
+export {
   BYPASS_REASON,
   EligibilityResult,
   PullRequestFacts,

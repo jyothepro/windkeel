@@ -349,6 +349,8 @@ export async function createTask(input: {
   models?: TaskModels;
 
   playbook?: string;
+
+  attachments?: string[];
 }): Promise<Accepted & { taskId: string; engineeringRunId: string }> {
 
   return live() ? request("POST", "/tasks", input) : fixtureRefusal();

@@ -2,6 +2,7 @@ import type { Pool } from "pg";
 import { runRetentionSweep, type RetentionSweepResult } from "../evidence-retention.js";
 import { CAPTURE_RETENTION_DAYS, runCaptureRetentionSweep } from "../capture-retention.js";
 import { MAKER_SCREENSHOT_RETENTION_DAYS, runScreenshotRetentionSweep } from "../maker-screenshot-retention.js";
+import { runAttachmentRetentionSweep } from "../task-attachment-retention.js";
 import type { EvidenceStorage } from "../evidence-storage.js";
 import { withSweepLock } from "./advisory-lock.js";
 
@@ -15,6 +16,7 @@ export type RetentionTick =
       makerScreenshotRunIds: string[];
       makerScreenshotsPruned: number;
       makerScreenshotsSkipped?: string;
+      attachmentsPruned: number;
     });
 
 export interface RetentionSchedulerDeps {
@@ -54,7 +56,7 @@ export function createRetentionScheduler(deps: RetentionSchedulerDeps): Retentio
     const outcome = await withSweepLock(deps.pool, EVIDENCE_RETENTION_SWEEP, async () => {
       const at = now();
       const evidence = await runRetentionSweep(deps.pool, deps.storage!, at, undefined, { signal: stopping.signal });
-      const none = { makerScreenshotRunIds: [] as string[], makerScreenshotsPruned: 0 };
+      const none = { makerScreenshotRunIds: [] as string[], makerScreenshotsPruned: 0, attachmentsPruned: 0 };
       if (evidence.interrupted) return { ...evidence, capturePrunedRunIds: [], ...none };
       const captures = await runCaptureRetentionSweep(
         deps.pool,
@@ -81,11 +83,16 @@ export function createRetentionScheduler(deps: RetentionSchedulerDeps): Retentio
         deps.makerScreenshotRetentionDays ?? MAKER_SCREENSHOT_RETENTION_DAYS,
         { signal: stopping.signal },
       );
+      const shots = { makerScreenshotRunIds: screenshots.prunedRunIds, makerScreenshotsPruned: screenshots.screenshotsPruned };
+      if (screenshots.interrupted) return { ...swept, ...shots, attachmentsPruned: 0, interrupted: true };
+      const attachments = await runAttachmentRetentionSweep(deps.pool, deps.storage!, deps.makerScreenshotBucket, at, {
+        signal: stopping.signal,
+      });
       return {
         ...swept,
-        makerScreenshotRunIds: screenshots.prunedRunIds,
-        makerScreenshotsPruned: screenshots.screenshotsPruned,
-        interrupted: screenshots.interrupted,
+        ...shots,
+        attachmentsPruned: attachments.expired + attachments.abandoned,
+        interrupted: attachments.interrupted,
       };
     });
     if (outcome.kind === "contended") return { kind: "contended", reason: outcome.reason };
@@ -99,6 +106,7 @@ export function createRetentionScheduler(deps: RetentionSchedulerDeps): Retentio
         pruned: result.prunedIds.length,
         capturesPruned: result.capturePrunedRunIds.length,
         makerScreenshotsPruned: result.makerScreenshotsPruned,
+        attachmentsPruned: result.attachmentsPruned,
         ...(result.makerScreenshotsSkipped ? { makerScreenshotsSkipped: result.makerScreenshotsSkipped } : {}),
         interrupted: result.interrupted,
       });

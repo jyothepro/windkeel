@@ -67,7 +67,8 @@ export interface TaskRow extends Omit<Contract.TaskRow, "playbook"> {
   playbook?: PlaybookSnapshot | null;
 }
 
-export interface Task extends Omit<Contract.Task, "playbook"> {
+export interface Task extends Omit<Contract.Task, "playbook" | "attachments"> {
+  attachments?: Contract.TaskAttachment[];
   playbook?: PlaybookSnapshot | null;
 }
 

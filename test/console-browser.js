@@ -54,7 +54,8 @@ export async function serveApi(deps, auth) {
       }
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
-      const raw = Buffer.concat(chunks).toString("utf8");
+      const rawBody = Buffer.concat(chunks);
+      const raw = req.headers["content-type"] === "application/octet-stream" ? "" : rawBody.toString("utf8");
       const headers = Object.fromEntries(Object.entries(req.headers).map(([k, v]) => [k.toLowerCase(), Array.isArray(v) ? v[0] : v]));
       const result = await handleApiRequest(deps, auth, {
         method: req.method ?? "GET",
@@ -62,6 +63,7 @@ export async function serveApi(deps, auth) {
         query: { get: (name) => url.searchParams.get(name) ?? undefined },
         headers,
         body: raw ? JSON.parse(raw) : undefined,
+        rawBody,
       });
       // As api/v1.ts: a maker screenshot's body is bytes, with its own headers (#392).
       if (Buffer.isBuffer(result.body)) {

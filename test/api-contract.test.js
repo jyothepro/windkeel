@@ -53,6 +53,7 @@ test("repositories, tasks, events and batches parse", () => {
     title: "Fix the flaky login test",
     description: "",
     acceptanceCriteria: criteria,
+    attachments: [{ id: "att_1", name: "mockup.png", mediaType: "image/png", bytes: 68, uploadedAt: run.createdAt, expired: false }],
     criteriaProvenance: "extracted",
     criteriaGeneratedBy: null,
     criteriaApprovedBy: null,

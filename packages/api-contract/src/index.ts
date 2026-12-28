@@ -31,6 +31,7 @@ export type {
   RunSummary,
   Self,
   Task,
+  TaskAttachment,
   TaskRow,
 } from "./schemas.js";
 export type {

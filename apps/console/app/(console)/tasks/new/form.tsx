@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
+import { AttachmentField } from "../../../../components/attachment-field.tsx";
 import { DictationButton } from "../../../../components/dictation-button.tsx";
 import { appendTranscript } from "../../../../lib/dictation.ts";
 import { ModelPickerFields } from "../../../../components/model-picker.tsx";
@@ -57,6 +58,7 @@ export function FileTaskForm({
   prefill?: PromptPrefill | null;
 }) {
   const [state, action, pending] = useActionState<FileTaskState, FormData>(fileTask, { error: null, field: null });
+  const [uploading, setUploading] = useState(false);
   const err = (field: FileTaskState["field"]) => (state.field === field ? state.error : null);
   const formRef = useRef<HTMLFormElement>(null);
   const [copied, setCopied] = useState<string | null>(null);
@@ -94,7 +96,7 @@ export function FileTaskForm({
           ))}
         </div>
       ) : null}
-      <div className="oq-field">
+      <AttachmentField onUploading={setUploading}>
         <label className="console-ask" htmlFor="change">
           What should Windkeel change?
         </label>
@@ -126,7 +128,7 @@ export function FileTaskForm({
             Say what should be true when it's done. Windkeel checks the change against exactly that.
           </p>
         )}
-      </div>
+      </AttachmentField>
 
       <div className="console-composer-form__row">
         <div className="oq-field">
@@ -223,9 +225,9 @@ export function FileTaskForm({
       ) : null}
 
       <div className="console-actions">
-        <button type="submit" className="oq-button oq-button--primary oq-button--lg" aria-busy={pending} disabled={pending}>
+        <button type="submit" className="oq-button oq-button--primary oq-button--lg" aria-busy={pending} disabled={pending || uploading}>
           {pending ? <span className="oq-spinner" aria-hidden="true" /> : null}
-          Give Windkeel the task
+          {uploading ? "Uploading files…" : "Give Windkeel the task"}
         </button>
         {!compact ? (
           <button type="button" className="oq-button oq-button--ghost oq-button--lg" onClick={() => void copyLink()} data-copy-prompt-link>

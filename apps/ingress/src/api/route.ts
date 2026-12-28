@@ -51,6 +51,8 @@ export type RouteName =
   | "task"
   | "taskRuns"
   | "createTask"
+  | "uploadTaskAttachment"
+  | "taskAttachmentFile"
   | "runs"
   | "run"
   | "runEvents"
@@ -227,7 +229,9 @@ export const ROUTES: readonly RouteDefinition[] = [
 
   { method: "GET", pattern: "/v1/tasks", name: "tasks", ...READ },
   { method: "POST", pattern: "/v1/tasks", name: "createTask", ...WRITE },
+  { method: "POST", pattern: "/v1/tasks/attachments", name: "uploadTaskAttachment", ...WRITE },
   { method: "GET", pattern: "/v1/tasks/:taskId", name: "task", ...READ },
+  { method: "GET", pattern: "/v1/tasks/:taskId/attachments/:attachmentId", name: "taskAttachmentFile", ...READ },
   { method: "GET", pattern: "/v1/tasks/:taskId/runs", name: "taskRuns", ...READ },
 
   { method: "GET", pattern: "/v1/runs", name: "runs", ...READ },

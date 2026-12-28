@@ -11,6 +11,7 @@ import type { TaskModelOverride } from "../factory/model-policy.js";
 import type { PlaybookSnapshot } from "../factory/playbooks.js";
 import { retriggerDecision } from "./relabel.js";
 import { selectTaskBySourceReference, setTaskSourceContext } from "./stores/intake-store.js";
+import { bindTaskAttachments } from "../factory/task-attachments.js";
 import { withTransaction } from "../factory/db/transaction.js";
 
 type Queryable = Pool | PoolClient;
@@ -36,6 +37,8 @@ export interface IntakeTaskInput {
   modelOverride?: TaskModelOverride | null;
 
   playbook?: PlaybookSnapshot | null;
+
+  attachmentIds?: readonly string[];
 }
 
 export interface IntakeTaskDeps {
@@ -123,6 +126,10 @@ async function createInTransaction(
 
   if (input.sourceContext !== undefined) {
     await setTaskSourceContext(db, created.task.id, JSON.stringify(input.sourceContext));
+  }
+
+  if (input.attachmentIds?.length) {
+    await bindTaskAttachments(db, { organizationId: created.task.organizationId, taskId: created.task.id, ids: input.attachmentIds });
   }
 
   const runId = created.run.id;

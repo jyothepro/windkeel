@@ -574,6 +574,11 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
             return 2;
           }
         }
+        const { basename } = await import("node:path");
+        const attach = (stringFlag(args, "attach") ?? "")
+          .split(",")
+          .filter(Boolean)
+          .map((path) => ({ name: basename(path), bytes: readFileSync(path) }));
         return await submitCommand(api, consoleIo, {
           repo,
           title,
@@ -582,6 +587,7 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
           ...(spendCap !== undefined ? { spendCapUsd: Number(spendCap) } : {}),
           ...(wallClock !== undefined ? { wallClockCapSeconds: Number(wallClock) } : {}),
           ...(stringFlag(args, "playbook") ? { playbook: stringFlag(args, "playbook")! } : {}),
+          ...(attach.length ? { attach } : {}),
           ...(stringFlag(args, "maker-model") || stringFlag(args, "checker-model")
             ? {
                 models: {

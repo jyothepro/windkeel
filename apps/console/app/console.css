@@ -965,6 +965,16 @@
 .console-element-notes__item { display: grid; gap: var(--space-1); justify-items: start; }
 .console-element-notes__item .oq-input { width: 100%; }
 
+/* Files attached to a task: chips under the composer, and the list on the task page. */
+.console-attach { border-radius: var(--radius-lg); }
+.console-attach[data-dragging="true"] { outline: 2px dashed var(--color-border-strong, currentColor); outline-offset: var(--space-2); }
+.console-attach__bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.console-attach__list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.console-attach__item { display: flex; align-items: center; gap: var(--space-2); max-width: 100%; padding: var(--space-1) var(--space-2); border: 1px solid var(--color-border-default); border-radius: var(--radius-md, 6px); font-size: var(--font-size-sm); }
+.console-attach__item[data-state="failed"] { border-color: var(--color-verdict-fail); }
+.console-attach__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 28ch; }
+.console-attach__thumb { width: 32px; height: 32px; object-fit: cover; border-radius: var(--radius-sm, 4px); }
+
 /* #391: a batch's progress, one segment per kind of child. Verdict colours, never a new hue. */
 .console-batch-progress { display: flex; height: 8px; border-radius: var(--radius-full, 999px); overflow: hidden; background: var(--color-bg-sunken); min-width: 120px; }
 .console-batch-progress__seg[data-kind="succeeded"] { background: var(--color-verdict-pass); }

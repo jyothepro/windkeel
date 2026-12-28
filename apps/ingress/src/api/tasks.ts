@@ -1,7 +1,8 @@
-import { listRunsPage, listTasksPage } from "@windkeel/factory/runs";
+import { listRunsPage, listTaskAttachments, listTasksPage } from "@windkeel/factory/runs";
 import { taskInOrganization } from "@windkeel/factory/tenancy";
 import { isConnectionLimit } from "../connection-limit.js";
 import { type ApiDeps, type ApiResult, type Query, type Scope, notFound, numeric, ok } from "./common.js";
+import { attachmentView } from "./attachments.js";
 import { pingDatabase } from "../stores/health-store.js";
 
 export async function health(deps: ApiDeps): Promise<ApiResult> {
@@ -48,6 +49,7 @@ export async function task(deps: ApiDeps, scope: Scope, taskId: string): Promise
   if (!row) return notFound("task");
   return ok({
     ...row,
+    attachments: (await listTaskAttachments(deps.pool, taskId)).map(attachmentView),
 
     criteria: {
       provenance: row.criteriaProvenance,

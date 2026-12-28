@@ -9,6 +9,7 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
 
 - **Task** (`EngineeringTask`) — requested work: title, description, acceptance **criteria**
   (`Criterion[]`), risk level, one repository, one organization. Created by intake (ADR-0003, ADR-0018, ADR-0024 §3).
+- **Attachment** — a file a person attached to a task. Part of the request; placed in the maker's sandbox, never the verifier's (ADR-0045).
 - **Run** (`EngineeringRun`) — one attempt at a task, driven through the run state machine
   (`CLASSIFYING … IMPLEMENTING → VERIFYING → PR_CREATING → WAITING_FOR_HUMAN`). A task can have many
   runs; at most one is live. Recovery is a new run (ADR-0003).

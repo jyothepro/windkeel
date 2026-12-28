@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { RunComparison } from "../../../../components/run-comparison.tsx";
 import { RunList } from "../../../../components/run-list.tsx";
+import { AttachmentList } from "../../../../components/attachment-list.tsx";
 import { PlaybookBadge, SourceBadge } from "../../../../components/source-badge.tsx";
 import { getRun, getTask, listAllRepositories, listRuns, openableTabs } from "../../../../lib/api.ts";
 import { COMPARE_LIMIT, compareRuns } from "../../../../lib/run-compare.ts";
@@ -56,6 +57,8 @@ export default async function TaskPage({ params }: { params: Promise<{ id: strin
         <h3>Description</h3>
         <p style={{ margin: 0, whiteSpace: "pre-wrap" }}>{task.description}</p>
       </section>
+
+      {task.attachments?.length ? <AttachmentList taskId={task.id} attachments={task.attachments} /> : null}
 
       {runs.items.length >= 2 ? (
         <section className="console-section" aria-labelledby="compare" data-run-comparison>

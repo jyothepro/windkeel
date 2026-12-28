@@ -6,7 +6,7 @@ had to keep working after the worker container was deleted (#200). They now do, 
 
 | Sweep | What it does | Cadence | Source |
 |---|---|---|---|
-| **Evidence retention** | ADR-0015's outcome-tiered pruning of stored evidence packages | hourly | `src/factory/sweeps/retention-sweep.ts` |
+| **Evidence retention** | ADR-0015's outcome-tiered pruning of stored evidence packages; then run captures, maker screenshots, and task attachments (unclaimed after 48 h, claimed 30 days after the task's last run, ADR-0045) | hourly | `src/factory/sweeps/retention-sweep.ts` |
 | **Sandbox reaper** | destroys sandboxes no process holds a handle to (#198) | hourly | `src/factory/sweeps/sandbox-reaper.ts` |
 | **Signal recovery** | restarts a run holding a signal nothing is coming to read (#269) | hourly | `src/factory/sweeps/signal-recovery.ts` |
 | **Stalled runs** (`stalled-runs`) | re-dispatches a run whose driving step stopped making progress — binding at `queued`/`running`/`retrying`/`waiting`, heartbeat older than 30 min — and fails it by name after 3 re-dispatches (#340) | hourly | `src/factory/sweeps/stalled-runs.ts` |
