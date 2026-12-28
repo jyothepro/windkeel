@@ -25,6 +25,7 @@ export const VALUELESS_FLAGS = new Set([
   "watch",
   "uncapped-confirmed",
   "csv",
+  "print",
 ]);
 
 export function parseArgs(argv: string[]): Args {

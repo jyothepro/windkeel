@@ -445,6 +445,16 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
         });
       case "queue":
         return await queueCommand(api, consoleIo, json);
+      case "checkout": {
+        const runId = args.positional[0];
+        if (!runId) {
+          process.stderr.write("windkeel checkout needs a run id\n");
+          return 2;
+        }
+        const { checkoutCommand } = await import("./commands/checkout.js");
+        const dir = stringFlag(args, "dir");
+        return await checkoutCommand(api, consoleIo, runId, { ...(dir ? { dir } : {}), print: args.flags.has("print") });
+      }
       case "whoami":
         return await whoamiCommand(api, consoleIo, { json });
       case "show":
