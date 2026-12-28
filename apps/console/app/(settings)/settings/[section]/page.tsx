@@ -4,6 +4,7 @@ import { currentOrganization, getIdentity } from "../../../../lib/api.ts";
 import { SETTINGS_TABS, visibleTabs } from "../../../../lib/permissions.ts";
 import { SECTION } from "../nav.ts";
 import { Models } from "../model-sections.tsx";
+import { McpServers } from "../mcp-sections.tsx";
 import { Merging } from "../merge-sections.tsx";
 import { OrganizationKnowledge } from "../knowledge-sections.tsx";
 import { Playbooks } from "../playbook-sections.tsx";
@@ -44,6 +45,7 @@ export default async function SettingsSection({ params, searchParams }: Props) {
       {tab.tab === "access" && org ? <Access org={org} /> : null}
       {tab.tab === "models" && org ? <Models org={org} /> : null}
       {tab.tab === "integrations" && org ? <Integrations org={org} /> : null}
+      {tab.tab === "mcp-servers" && org ? <McpServers org={org} /> : null}
       {tab.tab === "schedules" && org ? <Schedules org={org} /> : null}
       {tab.tab === "webhooks" && org ? <Webhooks org={org} /> : null}
       {tab.tab === "service-principals" && org ? <ServicePrincipals org={org} /> : null}

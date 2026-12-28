@@ -5,6 +5,7 @@ import type {
   CreatedToken,
   Integration,
   IntegrationRoute,
+  McpServer,
   Page,
   Provider,
   RiskLevel,
@@ -105,6 +106,22 @@ export function automationsClient(send: Send) {
     async rotateWebhookEndpoint(orgId: string, endpointId: string): Promise<WebhookEndpointWithSecret> {
       const { endpoint, secret } = await send<WebhookEndpointWithSecret>("POST", orgPath(orgId, `/webhook-endpoints/${id(endpointId)}/rotate`));
       return { endpoint, secret };
+    },
+
+    async listMcpServers(orgId: string): Promise<McpServer[]> {
+      return (await send<Page<McpServer>>("GET", orgPath(orgId, "/mcp-servers"))).items;
+    },
+    async createMcpServer(
+      orgId: string,
+      input: { name: string; url: string; repositoryId: string | null; token?: string; authHeader?: string },
+    ): Promise<McpServer> {
+      return (await send<{ server: McpServer }>("POST", orgPath(orgId, "/mcp-servers"), input)).server;
+    },
+    async updateMcpServer(orgId: string, serverId: string, input: { enabled?: boolean; token?: string }): Promise<McpServer> {
+      return (await send<{ server: McpServer }>("PATCH", orgPath(orgId, `/mcp-servers/${id(serverId)}`), input)).server;
+    },
+    async deleteMcpServer(orgId: string, serverId: string): Promise<void> {
+      await send("DELETE", orgPath(orgId, `/mcp-servers/${id(serverId)}`));
     },
 
     async listServicePrincipals(orgId: string): Promise<ServicePrincipal[]> {

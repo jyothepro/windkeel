@@ -6,7 +6,7 @@ This is not Windkeel's own MCP server, which lets your agent drive Windkeel: see
 
 ## Add a server
 
-Changing servers needs `integrations.manage`.
+In the console, open **Settings → MCP servers**, or call the API. Changing servers needs `integrations.manage`.
 
 ```sh
 curl -X POST "$WINDKEEL_API/v1/mcp-servers" -H "authorization: Bearer $WINDKEEL_API_TOKEN" \

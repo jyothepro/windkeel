@@ -76,6 +76,11 @@ export const automations: AutomationsApi = {
       },
     ),
 
+  listMcpServers: (org) => liveOr(() => L.listMcpServers(org), fixtures.mcpServers),
+  createMcpServer: (org, input) => liveOr(() => L.createMcpServer(org, input)),
+  updateMcpServer: (org, id, input) => liveOr(() => L.updateMcpServer(org, id, input)),
+  deleteMcpServer: (org, id) => liveOr(() => L.deleteMcpServer(org, id)),
+
   listServicePrincipals: (org) => liveOr(() => L.listServicePrincipals(org), fixtures.servicePrincipals),
   createServicePrincipal: (org, input) => liveOr(() => L.createServicePrincipal(org, input)),
   deleteServicePrincipal: (org, id) => liveOr(() => L.deleteServicePrincipal(org, id)),

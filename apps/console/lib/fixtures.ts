@@ -30,6 +30,7 @@ import type {
   Schedule,
   ServicePrincipal,
   WebhookEndpoint,
+  McpServer,
   WorkspaceRead,
   MakerScreenshot,
 } from "./types.ts";
@@ -910,6 +911,33 @@ export function schedules(): Page<Schedule> {
       createdAt: minutesAgo(60 * 24 * 30),
     },
   ]);
+}
+
+export function mcpServers(): McpServer[] {
+  return [
+    {
+      id: "mcp-docs",
+      name: "docs",
+      url: "https://mcp.acme.example/docs",
+      repositoryId: null,
+      enabled: true,
+      authHeader: "Authorization",
+      last4: "9f2c",
+      createdAt: minutesAgo(60 * 24 * 12),
+      updatedAt: minutesAgo(60 * 24 * 3),
+    },
+    {
+      id: "mcp-design",
+      name: "design-tokens",
+      url: "https://design.acme.example/mcp",
+      repositoryId: REPO.id,
+      enabled: false,
+      authHeader: null,
+      last4: null,
+      createdAt: minutesAgo(60 * 24 * 4),
+      updatedAt: minutesAgo(60 * 24 * 4),
+    },
+  ];
 }
 
 export function webhookEndpoints(): WebhookEndpoint[] {

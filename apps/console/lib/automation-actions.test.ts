@@ -192,3 +192,26 @@ test("anything that isn't an API refusal is not swallowed", async () => {
   });
   await assert.rejects(actions.deleteSchedule(boom.api, "org-1", "sch-1"), /NEXT_REDIRECT/);
 });
+
+test("adding an MCP server sends only what was filled in, and no answer carries the token", async () => {
+  const { api, calls } = fakeApi();
+  assert.deepEqual(await actions.addMcpServer(api, "org-1", form({ name: "docs", url: "https://mcp.example.com/mcp", repositoryId: "", token: "", authHeader: "" })), { ok: true });
+  assert.deepEqual(calls[0]!.args, ["org-1", { name: "docs", url: "https://mcp.example.com/mcp", repositoryId: null }]);
+  const added = await actions.addMcpServer(api, "org-1", form({ name: "docs", url: "https://mcp.example.com/mcp", repositoryId: "repo-1", token: "tok-value", authHeader: "X-Api-Key" }));
+  assert.deepEqual(calls[1]!.args[1], { name: "docs", url: "https://mcp.example.com/mcp", repositoryId: "repo-1", token: "tok-value", authHeader: "X-Api-Key" });
+  const replaced = await actions.replaceMcpServerToken(api, "org-1", "mcp-1", form({ token: "tok-value" }));
+  assert.deepEqual(calls[2], { name: "updateMcpServer", args: ["org-1", "mcp-1", { token: "tok-value" }] });
+  assert.ok(!JSON.stringify([added, replaced]).includes("tok-value"));
+});
+
+test("an MCP server form that cannot work is refused before the API, and a refusal is worded for a person", async () => {
+  const { api, calls } = fakeApi({ createMcpServer: refuse(409, "mcp_server_name_taken") });
+  const url = "https://mcp.example.com/mcp";
+  for (const fields of [{ url }, { name: "docs" }, { name: "docs", url, authHeader: "X-Api-Key" }] as Record<string, string>[]) {
+    assert.equal((await actions.addMcpServer(api, "org-1", form(fields))).ok, false);
+  }
+  assert.equal((await actions.replaceMcpServerToken(api, "org-1", "mcp-1", form({ token: " " }))).ok, false);
+  assert.equal(calls.length, 0);
+  const taken = await actions.addMcpServer(api, "org-1", form({ name: "docs", url }));
+  assert.ok(!taken.ok && /already exists/.test(taken.message));
+});
