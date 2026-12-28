@@ -53,6 +53,7 @@ export interface StageConfig {
   installScanners: boolean;
   environmentSnapshots?: EnvironmentSnapshotConfig | undefined;
   makerBrowser?: boolean | undefined;
+  makerDesktop?: boolean | undefined;
   makerScreenshotMax?: number | undefined;
   harnessInstall?: "verify" | "pinned" | undefined;
   fakeSecurity?: string | undefined;

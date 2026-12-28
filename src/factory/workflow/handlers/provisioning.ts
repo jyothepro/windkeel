@@ -128,6 +128,7 @@ export function createProvisioningHandler(deps: StageDeps): StageHandler {
         ...(customerKey ? { operatorModelKey: false } : {}),
         ...(environment ? { environment } : {}),
         makerBrowser: config.makerBrowser !== false,
+        makerDesktop: config.makerDesktop !== false,
         ...(harnessInstall ? { harnessInstall, otherHarnesses: otherHarnessesFor(deps, harnessInstall.harness) } : {}),
       });
       registry.put(workspace.id, handle);

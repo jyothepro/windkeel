@@ -154,6 +154,7 @@ export const AgentStepSchema = z.object({
     "failed",
     "screenshot",
     "browser_unavailable",
+    "desktop_unavailable",
     "tool_started",
     "tool_finished",
     "tool_server_unavailable",

@@ -263,6 +263,28 @@ person to review and commit, never applied or run.
 **Not for release** until the live spike (restore-then-fetch on Vercel, snapshot size and cost)
 has run on a real repository.
 
+### The maker's desktop: `WINDKEEL_MAKER_DESKTOP` (on, for repositories that ask)
+
+A repository whose app has a graphical window can let the maker run and operate it (ADR-0050). It asks in
+`windkeel.config.json`:
+
+```json
+{
+  "tools": ["libgtk-4-1"],
+  "makerDesktop": { "enabled": true, "startCommand": "npm start", "screen": "1280x800" }
+}
+```
+
+The maker's sandbox then gets a virtual X11 screen and `windkeel-desktop`, which starts the app, takes
+screenshots, clicks, drags, scrolls, types and presses keys. All fields are optional; declaring
+`makerDesktop` turns it on. System libraries the app needs go in `tools`, as for any other check.
+Linux apps only.
+
+`WINDKEEL_MAKER_DESKTOP=off` turns it off for the deployment. A desktop that cannot be installed is a
+`desktop_unavailable` note on the run's feed, never a failed run. The verifier never gets one, and the
+screenshots the maker keeps are shown as unverified, under the same cap and 30-day expiry as its
+browser screenshots (ADR-0035).
+
 ### Batches: `WINDKEEL_BATCH_MAX_ITEMS`, `WINDKEEL_DEFAULT_ORG_MAX_CONCURRENT_RUNS` (both optional)
 
 Batches (#391, [batches.md](batches.md)) need no configuration. `WINDKEEL_BATCH_MAX_ITEMS` (default

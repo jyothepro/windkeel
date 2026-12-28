@@ -87,6 +87,7 @@
     "clean": "rm -rf dist packages/*/dist apps/*/dist",
     "embed:human-workspace-server": "node src/sandbox/human-workspace-server/embed.mjs",
     "embed:maker-browser": "node src/sandbox/maker-browser/embed.mjs",
+    "embed:maker-desktop": "node src/sandbox/maker-desktop/embed.mjs",
     "build:cli": "npm run build -w @windkeel/verification && npm run build -w @windkeel/api-contract && npm run build -w windkeel",
     "arch:check": "node scripts/arch-check.mjs",
     "prelint": "npm run typecheck",

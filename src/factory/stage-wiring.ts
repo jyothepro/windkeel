@@ -280,6 +280,7 @@ export function buildStageDeps(
       installScanners: config.installScanners,
       ...(config.environmentSnapshots ? { environmentSnapshots: config.environmentSnapshots } : {}),
       ...(config.makerBrowser !== undefined ? { makerBrowser: config.makerBrowser } : {}),
+      ...(config.makerDesktop !== undefined ? { makerDesktop: config.makerDesktop } : {}),
       ...(config.harnessInstall !== undefined ? { harnessInstall: config.harnessInstall } : {}),
       ...(config.makerScreenshotMax !== undefined ? { makerScreenshotMax: config.makerScreenshotMax } : {}),
       gitHost: config.gitHost,

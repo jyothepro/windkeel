@@ -47,6 +47,7 @@ export interface WorkerConfig {
   installScanners: boolean;
   environmentSnapshots?: EnvironmentSnapshotConfig;
   makerBrowser?: boolean;
+  makerDesktop?: boolean;
   makerScreenshotMax?: number;
   harnessInstall?: "verify" | "pinned";
   gitHost: string;
@@ -220,6 +221,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
       ttlDays: positiveNumeric(env, "WINDKEEL_SNAPSHOT_TTL_DAYS", 14),
     },
     ...makerBrowserFromEnv(env),
+    makerDesktop: boolean(env, "WINDKEEL_MAKER_DESKTOP", true),
     harnessInstall: harnessInstallFromEnv(env),
     gitHost: optional(env, "WINDKEEL_GIT_HOST", "github.com"),
     gitAuthorName: optional(env, "WINDKEEL_GIT_AUTHOR_NAME", "Windkeel Factory"),

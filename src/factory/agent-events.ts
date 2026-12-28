@@ -2,7 +2,7 @@ import type { Pool } from "pg";
 import type { WorkerEvent } from "../worker/adapter.js";
 import { withTransaction } from "./db/transaction.js";
 import { lockEngineeringRunRow } from "./stores/run-store.js";
-import { insertAgentEventRows, insertBrowserUnavailableEvent, insertToolServerUnavailableEvent } from "./stores/agent-event-store.js";
+import { insertAgentEventRows, insertToolServerUnavailableEvent, insertToolUnavailableEvent, type ToolUnavailableEvent } from "./stores/agent-event-store.js";
 
 export const AGENT_EVENT_TEXT_LIMIT = 4000;
 
@@ -46,15 +46,16 @@ export async function recordAgentEvents(
   });
 }
 
-export async function recordBrowserUnavailable(
+export async function recordToolUnavailable(
   pool: Pool,
   engineeringRunId: string,
   agentRunId: string,
+  type: ToolUnavailableEvent,
   reason: string,
 ): Promise<void> {
   await withTransaction(pool, async (client) => {
     await lockEngineeringRunRow(client, engineeringRunId);
-    await insertBrowserUnavailableEvent(client, engineeringRunId, agentRunId, JSON.stringify({ reason: capAgentText(reason) }));
+    await insertToolUnavailableEvent(client, engineeringRunId, agentRunId, type, JSON.stringify({ reason: capAgentText(reason) }));
   });
 }
 

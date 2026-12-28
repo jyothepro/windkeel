@@ -1,5 +1,6 @@
 
 import type { MakerBrowserState } from "../../sandbox/maker-browser/install.js";
+import type { MakerDesktopState } from "../../sandbox/maker-desktop/install.js";
 import type { Queryable } from "../db/transaction.js";
 
 export interface Workspace {
@@ -18,11 +19,12 @@ export interface Workspace {
   gitTokenExpiresAt: Date | null;
 
   makerBrowser?: MakerBrowserState;
+  makerDesktop?: MakerDesktopState;
 }
 
 export type NewWorkspace = Omit<
   Workspace,
-  "id" | "providerHandle" | "workingBranch" | "expiresAt" | "gitTokenExpiresAt" | "makerBrowser"
+  "id" | "providerHandle" | "workingBranch" | "expiresAt" | "gitTokenExpiresAt" | "makerBrowser" | "makerDesktop"
 > &
   Partial<Pick<Workspace, "providerHandle" | "workingBranch" | "expiresAt" | "gitTokenExpiresAt">>;
 
@@ -40,6 +42,7 @@ function rowToWorkspace(row: Record<string, unknown>): Workspace {
     expiresAt: row.expires_at as Date | null,
     gitTokenExpiresAt: row.git_token_expires_at as Date | null,
     ...(row.maker_browser ? { makerBrowser: row.maker_browser as MakerBrowserState } : {}),
+    ...(row.maker_desktop ? { makerDesktop: row.maker_desktop as MakerDesktopState } : {}),
   };
 }
 
@@ -81,7 +84,7 @@ export async function listWorkspaces(db: Queryable, engineeringRunId: string): P
 export type WorkspacePatch = Partial<
   Pick<
     Workspace,
-    "providerHandle" | "status" | "workingBranch" | "expiresAt" | "gitTokenExpiresAt" | "baseSha" | "makerBrowser"
+    "providerHandle" | "status" | "workingBranch" | "expiresAt" | "gitTokenExpiresAt" | "baseSha" | "makerBrowser" | "makerDesktop"
   >
 >;
 
@@ -93,6 +96,7 @@ const WORKSPACE_PATCH_COLUMNS: Record<keyof WorkspacePatch, string> = {
   gitTokenExpiresAt: "git_token_expires_at",
   baseSha: "base_sha",
   makerBrowser: "maker_browser",
+  makerDesktop: "maker_desktop",
 };
 
 export async function updateWorkspace(
@@ -107,7 +111,7 @@ export async function updateWorkspace(
     return current;
   }
   const setClauses = entries.map(([key], i) => `${WORKSPACE_PATCH_COLUMNS[key]} = $${i + 2}`);
-  const values = entries.map(([key, value]) => (key === "makerBrowser" ? JSON.stringify(value) : value));
+  const values = entries.map(([key, value]) => (key === "makerBrowser" || key === "makerDesktop" ? JSON.stringify(value) : value));
   const { rows } = await db.query(
     `update workspace set ${setClauses.join(", ")} where id = $1 returning *`,
     [id, ...values],

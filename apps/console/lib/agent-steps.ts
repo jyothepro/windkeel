@@ -97,7 +97,7 @@ const toolTarget = (event: AgentStep) => `${event.server ?? ""} ${event.tool ?? 
 function apply(turn: Turn, open: Map<string, number>, event: AgentStep, cursor: string, at: string): void {
   const key = `${turn.agentRunId}:${cursor}`;
   const reconnect = event.type === "failed" ? RECONNECT.exec(event.error ?? "") : null;
-  const note = event.type === "screenshot" || event.type === "browser_unavailable" || event.type === "tool_server_unavailable";
+  const note = event.type === "screenshot" || event.type === "browser_unavailable" || event.type === "desktop_unavailable" || event.type === "tool_server_unavailable";
   if (!note && event.type !== "completed" && (event.type !== "failed" || reconnect)) {
     turn.ended = false;
     turn.failed = false;
@@ -193,7 +193,8 @@ function apply(turn: Turn, open: Map<string, number>, event: AgentStep, cursor: 
       turn.rows.push({ kind: "screenshot", key, screenshotId: event.screenshotId, name: firstLine(event.name ?? "screenshot", 80), url: event.url ?? null });
       return;
     case "browser_unavailable":
-      turn.rows.push({ kind: "step", key, tool: "browser", verb: "browser", target: "unavailable — the maker worked without one", meta: null, state: "done", detail: event.reason ?? null });
+    case "desktop_unavailable":
+      turn.rows.push({ kind: "step", key, tool: "browser", verb: event.type === "desktop_unavailable" ? "desktop" : "browser", target: "unavailable — the maker worked without one", meta: null, state: "done", detail: event.reason ?? null });
       return;
   }
 }

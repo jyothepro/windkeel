@@ -75,7 +75,7 @@ These do not change without a new ADR.
 11. **Playbooks only strengthen the verifier** — the merge lives in `@windkeel/verification`, checked by `invariant:check` (ADR-0033).
 12. **The audit log is append-only and hash-chained** per account, written in the change's transaction; only `audit_event_purge` deletes — checked by `invariant:check` (ADR-0030).
 13. **Windkeel never merges, approves or marks ready as the App**; a person merges as themselves, only the verified SHA — checked by `invariant:check` (ADR-0009, ADR-0023 §4, ADR-0029 §5).
-14. **Maker output is never evidence** (screenshots, self-reports) (ADR-0035).
+14. **Maker output is never evidence** (screenshots, self-reports) (ADR-0035, ADR-0050).
 15. **`@windkeel/verification` has zero runtime dependencies** — checked by `invariant:check` (ADR-0005).
 16. **An organization's MCP servers are the maker's alone**: the verifier never reaches them, and no token of theirs enters a sandbox — the first half checked by `invariant:check` (ADR-0048).
 16. **Plaintext customer secrets** exist only inside the one handler call that uses them; stored sealed (ADR-0026 §3, ADR-0034).
