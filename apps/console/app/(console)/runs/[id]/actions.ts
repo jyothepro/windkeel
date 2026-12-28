@@ -57,8 +57,12 @@ export async function runAgainWith(runId: string, taskId: string, form: FormData
   return command(runId, () => createRun(taskId, picked.models ?? undefined));
 }
 
-export async function fixReview(runId: string, notes: string): Promise<CommandResult> {
-  return command(runId, () => fixRun(runId, notes.trim() || undefined));
+export async function fixReview(
+  runId: string,
+  notes: string,
+  lineNotes: Array<{ path: string; line: number | null; body: string }> = [],
+): Promise<CommandResult> {
+  return command(runId, () => fixRun(runId, notes.trim() || undefined, lineNotes));
 }
 
 export async function takeOver(runId: string): Promise<CommandResult> {

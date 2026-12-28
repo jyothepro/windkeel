@@ -45,6 +45,7 @@ import { elementNotesDestination } from "../../../../lib/element-notes.ts";
 import { mergeFacts } from "../../../../lib/merge.ts";
 import { localCheckout } from "../../../../lib/checkout.ts";
 import { CheckoutLocally } from "../../../../components/checkout-locally.tsx";
+import { lineNotesOpen } from "../../../../lib/line-notes.ts";
 import { shortSha, time } from "../../../../lib/format.ts";
 import {
   dotForRun,
@@ -157,7 +158,7 @@ export default async function RunPage({ params, searchParams }: Props) {
                 {target.turn ? (
                   <TurnChanges runId={id} taskId={taskId} turn={target.turn} commentable={guidanceClosed === null} />
                 ) : (
-                  <Changes runId={id} taskId={taskId} commentable={guidanceClosed === null} />
+                  <Changes runId={id} taskId={taskId} state={report.state} commentable={guidanceClosed === null} />
                 )}
               </Suspense>
             </section>
@@ -332,9 +333,17 @@ async function Decision({ runId, detail }: { runId: string; detail: RunDetail })
   );
 }
 
-async function Changes({ runId, taskId, commentable }: { runId: string; taskId: string; commentable: boolean }) {
+async function Changes({ runId, taskId, state, commentable }: { runId: string; taskId: string; state: string; commentable: boolean }) {
   const [diff, pr] = await Promise.all([getRunDiff(runId), pullRequestOf(runId, taskId)]);
-  if (!("unavailable" in diff)) return <DiffView diff={diff} pullRequestUrl={pr.url} {...(commentable ? { commentRunId: runId } : {})} />;
+  if (!("unavailable" in diff)) {
+    return (
+      <DiffView
+        diff={diff}
+        pullRequestUrl={pr.url}
+        {...(commentable ? { commentRunId: runId } : lineNotesOpen(state, pr.url !== null) ? { fixRunId: runId } : {})}
+      />
+    );
+  }
   return (
     <p className="oq-muted" style={{ margin: 0 }}>
       {diff.unavailable}

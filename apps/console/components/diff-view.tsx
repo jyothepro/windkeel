@@ -2,6 +2,7 @@ import { parsePatch, type PatchFile } from "../lib/patch.ts";
 import { CommentableRow } from "./diff-comment.tsx";
 import { shortSha } from "../lib/format.ts";
 import type { RunDiff } from "../lib/types.ts";
+import { LineNotesProvider, NoteButton } from "./line-notes.tsx";
 
 const OPEN_UNDER_LINES = 400;
 const RENDER_LINES = 3000;
@@ -11,11 +12,13 @@ export function DiffView({
   pullRequestUrl,
   candidateLabel,
   commentRunId,
+  fixRunId,
 }: {
   diff: RunDiff;
   pullRequestUrl: string | null;
   candidateLabel?: string;
   commentRunId?: string;
+  fixRunId?: string;
 }) {
   const files = parsePatch(diff.patch);
   const additions = files.reduce((n, f) => n + f.additions, 0);
@@ -40,11 +43,24 @@ export function DiffView({
           Press + beside a line to leave the maker a comment on it. It arrives at the next turn, like any guidance.
         </p>
       ) : null}
+      {fixRunId ? (
+        <p className="console-guidance-rule" data-diff-notable>
+          Press + beside a line to note a change. Your notes start one follow-up run on the same pull request.
+        </p>
+      ) : null}
       {diff.truncated ? (
         <p className="console-guidance-rule">The stored patch hit its 2MB limit and is incomplete. The branch has the whole change.</p>
       ) : null}
       {files.length > 0 ? (
-        files.map((f) => <FileDiff key={f.path} file={f} comment={commentRunId ? { runId: commentRunId, candidateSha: diff.candidateSha } : null} />)
+        fixRunId ? (
+          <LineNotesProvider runId={fixRunId}>
+            {files.map((f) => (
+              <FileDiff key={f.path} file={f} comment={null} />
+            ))}
+          </LineNotesProvider>
+        ) : (
+          files.map((f) => <FileDiff key={f.path} file={f} comment={commentRunId ? { runId: commentRunId, candidateSha: diff.candidateSha } : null} />)
+        )
       ) : diff.patch.trim() ? (
         <pre className="oq-terminal console-diff__raw">{diff.patch}</pre>
       ) : (
@@ -93,7 +109,10 @@ function FileDiff({ file, comment }: { file: PatchFile; comment: { runId: string
                   ) : (
                     <tr key={`h${h}l${i}`} className={line.kind === "add" ? "oq-diff__row--add" : line.kind === "remove" ? "oq-diff__row--remove" : undefined}>
                       <td className="oq-diff__num">{line.oldNumber ?? ""}</td>
-                      <td className="oq-diff__num">{line.newNumber ?? ""}</td>
+                      <td className="oq-diff__num">
+                        {line.newNumber ?? ""}
+                        {line.newNumber !== null ? <NoteButton path={file.path} line={line.newNumber} /> : null}
+                      </td>
                       <td className="oq-diff__code">{line.text}</td>
                     </tr>
                   )),

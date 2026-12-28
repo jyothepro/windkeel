@@ -1,7 +1,9 @@
+import { randomUUID } from "node:crypto";
 import type { Pool, PoolClient } from "pg";
 import {
   findFixableRun,
   pullRequestRepository,
+  recordReviewFeedback,
   requestReviewFix,
   startNewRun,
   supersededReason,
@@ -31,6 +33,7 @@ export async function fixReviewFeedback(
     via: "github" | "api";
     replyOnRefusal?: boolean;
     ci?: { checks: readonly string[]; attempt: number; of: number };
+    lineNotes?: ReadonlyArray<{ path: string; line: number | null; body: string }>;
   },
 ): Promise<FixResult> {
   const github = deps.github;
@@ -45,6 +48,18 @@ export async function fixReviewFeedback(
   }
   const ref = github ? await pullRequestRepository(deps.db, found.repositoryId) : null;
   const pullNumber = found.run.prNumber!;
+  for (const note of request.lineNotes ?? []) {
+    await recordReviewFeedback(deps.db, {
+      repositoryId: found.repositoryId,
+      pullNumber,
+      kind: "console_note",
+      key: `console:${randomUUID()}`,
+      author: request.actor,
+      body: note.body,
+      path: note.path,
+      line: note.line ?? undefined,
+    });
+  }
   const outcome = await requestReviewFix(
     deps.db,
     { startRun: (db, taskId, options) => startNewRun(db, taskId, options) },
