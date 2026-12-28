@@ -11,6 +11,9 @@ const stateFile = join(stateDir, "desktop.json");
 const DEFAULT_SCREEN = process.env.WINDKEEL_DESKTOP_SCREEN || "1280x800";
 const MAX_TEXT = 500;
 const MAX_TYPED = 5000;
+const TYPED_AT_ONCE = 200;
+const KEY_MS = 5;
+const BORROWED_KEY_MS = 100;
 const MAX_SCROLL = 50;
 const SETTLE_MS = 300;
 const BUTTONS = { left: "1", middle: "2", right: "3" };
@@ -351,7 +354,13 @@ const ACTIONS = {
     const text = positional.join(" ");
     if (!text) fail(64, "type needs some text");
     if (text.length > MAX_TYPED) fail(64, `type takes at most ${MAX_TYPED} characters at a time`);
-    must(state, "xdotool", ["type", "--delay", "5", "--", text]);
+    for (const [part] of text.matchAll(/[\0-\x7f]+|[^\0-\x7f]+/g)) {
+      const delay = String(part.charCodeAt(0) > 0x7f ? BORROWED_KEY_MS : KEY_MS);
+      const chars = Array.from(part);
+      for (let i = 0; i < chars.length; i += TYPED_AT_ONCE) {
+        must(state, "xdotool", ["type", "--delay", delay, "--", chars.slice(i, i + TYPED_AT_ONCE).join("")]);
+      }
+    }
     return `typed ${text.length} character(s)`;
   },
   async key(state) {
