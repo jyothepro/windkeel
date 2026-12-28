@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { SandboxGitCredentials } from "../sandbox/git-credentials.js";
 import type { SandboxProvider } from "../sandbox/provider.js";
 import { githubClientFromEnv } from "../github/rest.js";
+import { RoutedScmClient } from "../scm/routed.js";
 import {
   buildEnvironmentSnapshot,
   DEFAULT_SNAPSHOT_TTL_DAYS,
@@ -13,7 +14,9 @@ import { loadWorkerConfig, secretPrivateKeys, type WorkerConfig } from "./worker
 import { defaultLog } from "./log.js";
 
 function snapshotBuildDeps(pool: Pool, config: WorkerConfig, log?: Log): BuildDeps {
-  const github = process.env["GITHUB_APP_ID"] ? githubClientFromEnv() : null;
+  const github = process.env["GITHUB_APP_ID"]
+    ? new RoutedScmClient({ pool, github: githubClientFromEnv(), privateKeys: () => secretPrivateKeys(config) })
+    : null;
   return {
     secrets: secretsFromTable(pool, secretPrivateKeys(config)),
     ...(github ? { gitCredentials: { broker: new SandboxGitCredentials(github), host: config.gitHost } } : {}),

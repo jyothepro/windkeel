@@ -39,6 +39,7 @@ import {
   EMPTY_CHANGE_POLICY,
   captureCandidate,
   gitCredentialsFor,
+  gitHostFor,
   preservedNote,
   gitCredentialInstallerFor,
 } from "./candidate-capture.js";
@@ -256,7 +257,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
         modelApiDomain: route.modelApiDomain,
         credentialRules: route.credentialRules,
         task,
-        gitHost: config.gitHost,
+        gitHost: await gitHostFor(deps, engineeringRunId),
         authorName: config.gitAuthorName,
         authorEmail: config.gitAuthorEmail,
         installGitCredential: gitCredentialInstallerFor(
@@ -342,7 +343,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
       modelApiDomain: route.modelApiDomain,
       credentialRules: route.credentialRules,
       task,
-      gitHost: config.gitHost,
+      gitHost: await gitHostFor(deps, engineeringRunId),
       authorName: config.gitAuthorName,
       authorEmail: config.gitAuthorEmail,
 

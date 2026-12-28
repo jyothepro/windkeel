@@ -21,6 +21,7 @@ import { modelCostUsd, pricingFor, type StageDeps } from "../stage-deps.js";
 import { resolveRepairSession, type HeldSession } from "../session-registry.js";
 import {
   gitCredentialsFor,
+  gitHostFor,
   gitCredentialInstallerFor,
   captureCandidate,
   preservedNote,
@@ -238,7 +239,7 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
         modelApiDomain: route.modelApiDomain,
         credentialRules: route.credentialRules,
         task,
-        gitHost: config.gitHost,
+        gitHost: await gitHostFor(deps, engineeringRunId),
         authorName: config.gitAuthorName,
         authorEmail: config.gitAuthorEmail,
         installGitCredential: gitCredentialInstallerFor(
@@ -316,7 +317,7 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
     modelApiDomain: route.modelApiDomain,
     credentialRules: route.credentialRules,
     task,
-    gitHost: config.gitHost,
+    gitHost: await gitHostFor(deps, engineeringRunId),
     authorName: config.gitAuthorName,
     authorEmail: config.gitAuthorEmail,
     installGitCredential: gitCredentialInstallerFor(

@@ -24,6 +24,7 @@ import {
   MERGE_PULL_REQUEST_WORKFLOW_ID,
   MODEL_CREDENTIAL_VALIDATION_WORKFLOW_ID,
   WINDKEEL_RUN_WORKFLOW_ID,
+  SCM_ISSUE_EVENT_WORKFLOW_ID,
   SLACK_MENTION_FEEDBACK_WORKFLOW_ID,
 } from "../dist/factory/workflow/vercel.js";
 import {
@@ -78,7 +79,7 @@ test("the deployed bundle registers exactly the workflow id that startRun names"
   );
   // The run flow, the one-step model-credential check the API starts (M9-2, #320), the one-step
   // merge as the person (#371), the one-step ignored-mention feedback (#312), and the one-step
-  // environment snapshot build (#387).
+  // environment snapshot build (#387), and the one-step GitLab issue event (ADR-0051).
   assert.deepEqual(
     [...ids].sort(),
     [
@@ -86,6 +87,7 @@ test("the deployed bundle registers exactly the workflow id that startRun names"
       MERGE_PULL_REQUEST_WORKFLOW_ID,
       MODEL_CREDENTIAL_VALIDATION_WORKFLOW_ID,
       WINDKEEL_RUN_WORKFLOW_ID,
+      SCM_ISSUE_EVENT_WORKFLOW_ID,
       SLACK_MENTION_FEEDBACK_WORKFLOW_ID,
     ].sort(),
   );
@@ -166,6 +168,7 @@ test("the deployment descriptor states the workflow id and the World", () => {
       MERGE_PULL_REQUEST_WORKFLOW_ID,
       MODEL_CREDENTIAL_VALIDATION_WORKFLOW_ID,
       WINDKEEL_RUN_WORKFLOW_ID,
+      SCM_ISSUE_EVENT_WORKFLOW_ID,
       SLACK_MENTION_FEEDBACK_WORKFLOW_ID,
     ].sort(),
   );
@@ -190,6 +193,9 @@ test("the build script's copy of the workflow id matches the source of truth", (
   const feedback = source.match(/const SLACK_MENTION_FEEDBACK_WORKFLOW_ID =\s*"([^"]+)"/);
   assert.ok(feedback, "build-vercel-output.mjs no longer declares SLACK_MENTION_FEEDBACK_WORKFLOW_ID");
   assert.equal(feedback[1], SLACK_MENTION_FEEDBACK_WORKFLOW_ID);
+  const issueEvent = source.match(/const SCM_ISSUE_EVENT_WORKFLOW_ID =\s*"([^"]+)"/);
+  assert.ok(issueEvent, "build-vercel-output.mjs no longer declares SCM_ISSUE_EVENT_WORKFLOW_ID");
+  assert.equal(issueEvent[1], SCM_ISSUE_EVENT_WORKFLOW_ID);
 });
 
 // --- the doctor check ------------------------------------------------------------------------

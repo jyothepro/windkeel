@@ -11,7 +11,7 @@ map, conventions). The root [README](../README.md) covers the verification gate 
 | Know why something is the way it is | [adr/README.md](adr/README.md) |
 | Deploy or operate the factory, migrations, troubleshooting | [running-the-factory.md](running-the-factory.md) |
 | Call the API | [control-plane-api.md](control-plane-api.md) |
-| Connect GitHub / Slack / Linear / Jira / Sentry / webhooks | [integrations.md](integrations.md), [github-app.md](github-app.md), [webhook-intake.md](webhook-intake.md), [webhook-ingress.md](webhook-ingress.md) |
+| Connect GitHub / GitLab / Bitbucket / Slack / Linear / Jira / Sentry / webhooks | [integrations.md](integrations.md), [github-app.md](github-app.md), [gitlab-bitbucket.md](gitlab-bitbucket.md), [webhook-intake.md](webhook-intake.md), [webhook-ingress.md](webhook-ingress.md) |
 | Give the coding agent your own MCP tools | [mcp-servers.md](mcp-servers.md) |
 | Batches, schedules, sweeps, playbooks | [batches.md](batches.md), [schedules.md](schedules.md), [sweeps.md](sweeps.md), [playbooks.md](playbooks.md) |
 | Use Windkeel from Claude Code or Codex | [agent-integration.md](agent-integration.md) |

@@ -39,6 +39,8 @@ export const AUDIT_ACTIONS = [
 
   "grant.created",
   "grant.deleted",
+  "repository_connection.created",
+  "repository_connection.deleted",
   "secret.set",
   "secret.deleted",
 

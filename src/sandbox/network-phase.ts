@@ -55,6 +55,15 @@ export interface InstallPhaseOptions {
   extraHosts?: readonly string[] | undefined;
 }
 
+export function repositoryHosts(repoUrl: string): string[] {
+  try {
+    const url = new URL(repoUrl);
+    return url.protocol === "https:" ? [url.hostname] : [];
+  } catch {
+    return [];
+  }
+}
+
 export function installPhasePolicy(options: InstallPhaseOptions = {}): NetworkPolicy {
   const ecosystems = options.ecosystems ?? (["npm", "python", "go"] as const);
   const domains = new Set<string>([

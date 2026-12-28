@@ -1,4 +1,6 @@
-export type SourceKind = "github" | "slack" | "linear" | "jira" | "schedule" | "webhook" | "batch" | "api" | "local" | "other";
+import { issueWebUrl } from "@windkeel/api-contract";
+
+export type SourceKind = "github" | "gitlab" | "slack" | "linear" | "jira" | "schedule" | "webhook" | "batch" | "api" | "local" | "other";
 
 export interface SourceView {
   kind: SourceKind;
@@ -10,6 +12,7 @@ export interface SourceView {
 
 const LABEL: Record<SourceKind, string> = {
   github: "GitHub",
+  gitlab: "GitLab",
   slack: "Slack",
   linear: "Linear",
   jira: "Jira",
@@ -57,6 +60,10 @@ export function describeSource(
     case "github_issue": {
       const m = /^([\w.-]+\/[\w.-]+)#(\d+)$/.exec(task.sourceReference);
       return view("github", task.sourceReference || null, m ? `https://github.com/${m[1]}/issues/${m[2]}` : null);
+    }
+    case "gitlab_issue": {
+      const m = /^(.+)#(\d+)$/.exec(task.sourceReference);
+      return view("gitlab", task.sourceReference || null, m ? safeHttpsUrl(issueWebUrl(m[1]!, Number(m[2]))) : null);
     }
     case "slack": {
       const team = str(ctx["teamId"]);

@@ -1,5 +1,6 @@
 
 
+import { SCM_NAMES, pullRequestWebUrl, scmProviderOf } from "@windkeel/api-contract";
 import { describeError, defaultLog } from "@windkeel/factory/intake";
 import {
   BYPASS_REASON,
@@ -238,7 +239,8 @@ async function judge(
   if (!context) return null;
   let pr: AppPullRequestFacts | null = null;
   let githubError: string | null = null;
-  if (context.repository && context.prNumber !== null && merge.pullRequestFacts) {
+  const provider = context.repository ? scmProviderOf(context.repository) : "github";
+  if (provider === "github" && context.repository && context.prNumber !== null && merge.pullRequestFacts) {
     try {
       pr = await merge.pullRequestFacts({ owner: context.repository.owner, name: context.repository.name }, context.prNumber);
     } catch (error) {
@@ -285,11 +287,21 @@ async function judge(
       : null,
     linkedGithubUserId: context.linkedGithubUserId,
   });
+  if (provider !== "github") {
+    const reason = `Windkeel does not merge on ${SCM_NAMES[provider]}; merge it there`;
+    result.eligible = false;
+    result.rules = [{ id: "host", ok: false, blocking: true, checked: true, reason }];
+  }
   if (context.prNumber === null) {
     const open = result.rules.find((r) => r.id === "pr-open");
     if (open) open.reason = "This run has no pull request";
   }
   return { context, result, pr, githubError, latest };
+}
+
+function hostedPullRequestUrl({ repository, prNumber }: MergeContext): string | null {
+  if (!repository || prNumber === null || scmProviderOf(repository) === "github") return null;
+  return pullRequestWebUrl(`${repository.owner}/${repository.name}`, prNumber);
 }
 
 export async function mergeEligibility(deps: ApiDeps, scope: Scope, runId: string): Promise<ApiResult> {
@@ -313,7 +325,7 @@ export async function mergeEligibility(deps: ApiDeps, scope: Scope, runId: strin
     verdict: context.verdictOfRecord?.verdict ?? null,
     verdictDigest: context.verdictOfRecord?.digest ?? null,
     prNumber: context.prNumber,
-    prUrl: pr?.htmlUrl ?? null,
+    prUrl: pr?.htmlUrl ?? hostedPullRequestUrl(context),
     isDraft: pr?.isDraft ?? null,
     authorization: authorizationView(context.authorization),
     merge: runMergeView(latest),

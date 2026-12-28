@@ -15,7 +15,7 @@ const MAX_PATHS_PER_SLICE = 60;
 const MAX_TITLE_CHARS = 120;
 const MAX_SLICE_DESCRIPTION_CHARS = 4_000;
 
-const SPLITTABLE_SOURCES: ReadonlySet<string> = new Set(["github_issue", "api", "slack", "linear", "jira"]);
+const SPLITTABLE_SOURCES: ReadonlySet<string> = new Set(["github_issue", "gitlab_issue", "api", "slack", "linear", "jira"]);
 
 export interface SplitSlice {
   title: string;

@@ -4,6 +4,7 @@ import { buildStageDeps, registerStageHandlers, type Log } from "../stage-wiring
 import { VercelWorkflowProvider } from "./vercel.js";
 import { registerDeploymentNotifiers } from "./deployment-notifiers.js";
 import { registerBatchNotifier } from "../../batches/notifier.js";
+import type { ScmIssueEventDeps } from "../../intake/scm-issue-event.js";
 import { STAGE_RUNNER_KEY, type StageRunner } from "./vercel-flow.js";
 
 const DEPLOYED_POOL_MAX = 2;
@@ -21,6 +22,7 @@ export const deployedLog: Log = (message, fields) => {
   }
 };
 
+let scmEventDeps: ScmIssueEventDeps | null = null;
 let building: Promise<StageRunner> | null = null;
 
 function published(): StageRunner | undefined {
@@ -46,6 +48,7 @@ async function buildAndPublish(): Promise<StageRunner> {
   });
   registerBatchNotifier(deps.pool, (runId) => provider.startRun(runId), deployedLog);
   await provider.start();
+  if (deps.github) scmEventDeps = { pool: deps.pool, scm: deps.github, runs: provider, log: deployedLog };
   const runner = published();
   if (!runner) {
     throw new Error(
@@ -64,4 +67,10 @@ export async function stageRunnerFromEnvironment(): Promise<StageRunner> {
     throw err;
   });
   return await building;
+}
+
+export async function scmEventDepsFromEnvironment(): Promise<ScmIssueEventDeps> {
+  await stageRunnerFromEnvironment();
+  if (!scmEventDeps) throw new Error("this step host has no source-control client, so an issue event cannot be acted on");
+  return scmEventDeps;
 }

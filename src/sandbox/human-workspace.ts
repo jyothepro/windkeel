@@ -8,7 +8,7 @@ import type { ProcessControl, ProcessSnapshot, ProcInfo, WorkspaceExec } from ".
 import { installDependencies, type DependencyInstall } from "./dependencies.js";
 import { scrubCloneCredentials } from "./git-credentials.js";
 import { HARDENED_GIT_ARGS, HARDENED_GIT_ENV, hardenedGit } from "./git-hardening.js";
-import { installPhasePolicy } from "./network-phase.js";
+import { installPhasePolicy, repositoryHosts } from "./network-phase.js";
 import { SandboxGoneError, type NetworkPolicy, type ProcessSweep, type SandboxGitCredential, type SandboxHandle, type SandboxUsage } from "./provider.js";
 
 export const HUMAN_WORKSPACE_PORT = 3000;
@@ -81,7 +81,7 @@ export async function provisionHumanWorkspace(input: ProvisionHumanWorkspaceInpu
   });
   try {
     if (credential) await scrubCloneCredentials(handle as unknown as SandboxHandle, credential.token);
-    await handle.updateNetworkPolicy(installPhasePolicy());
+    await handle.updateNetworkPolicy(installPhasePolicy({ extraHosts: repositoryHosts(input.repoUrl) }));
     await fetchSeed(handle, input, credential);
     const install = await installDependencies(handle as unknown as SandboxHandle, {
       secrets: {},
@@ -93,7 +93,7 @@ export async function provisionHumanWorkspace(input: ProvisionHumanWorkspaceInpu
     if (!swept.ensured) {
       throw new HumanWorkspaceError(`the install's processes could not be stopped before hand-off: ${swept.reason}`);
     }
-    await handle.updateNetworkPolicy(installPhasePolicy());
+    await handle.updateNetworkPolicy(installPhasePolicy({ extraHosts: repositoryHosts(input.repoUrl) }));
     const snapshot = await handle.processes.snapshot();
     const own = new Set(handle.personUids);
     const self = new Set(snapshot.self);

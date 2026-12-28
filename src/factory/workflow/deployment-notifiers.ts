@@ -8,7 +8,7 @@ import { LINEAR_SOURCE_TYPE } from "../../integrations/linear.js";
 import { JIRA_SOURCE_TYPE, registerJiraNotifier } from "../../integrations/jira-intake.js";
 import { registerSlackNotifier, SLACK_SOURCE } from "../../intake/slack.js";
 import type { GitHubClient } from "../../github/client.js";
-import { GITHUB_ISSUE_SOURCE } from "../issue-intake.js";
+import { GITHUB_ISSUE_SOURCE, GITLAB_ISSUE_SOURCE } from "../issue-intake.js";
 import { registerGitHubNotifier } from "./github-notifier.js";
 import { registerSentryNotifier, SENTRY_CONNECT_ENV, SENTRY_SOURCE_TYPE } from "../../integrations/sentry.js";
 
@@ -29,9 +29,11 @@ export function registerDeploymentNotifiers(deps: DeploymentNotifierDeps): strin
 
   if (deps.github) {
     registerGitHubNotifier({ pool: deps.pool, github: deps.github, log });
-    registered.push(GITHUB_ISSUE_SOURCE);
+    registerGitHubNotifier({ pool: deps.pool, github: deps.github, log, sourceType: GITLAB_ISSUE_SOURCE });
+    registered.push(GITHUB_ISSUE_SOURCE, GITLAB_ISSUE_SOURCE);
   } else {
     unregisterSourceNotifier(GITHUB_ISSUE_SOURCE);
+    unregisterSourceNotifier(GITLAB_ISSUE_SOURCE);
   }
   if (deps.env["WINDKEEL_CONNECT_LINEAR"]?.trim()) {
     registerLinearNotifier({ pool: deps.pool, tokenSource: tokenSource(), log, ...(deps.fetch ? { fetch: deps.fetch as typeof fetch } : {}) });

@@ -42,6 +42,8 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
   **Role** = a set of permissions (built-in or account-defined, ADR-0030).
 - **Intake** — every door work enters by (GitHub label/comment, API, Slack, Linear, Jira, Sentry, schedules);
   each ends in the same task-creation path (ADR-0009, ADR-0025).
+- **Repository connection** — a GitLab or Bitbucket repository and its three sealed tokens (api, push, read); GitHub
+  repositories come through the App instead (ADR-0051).
 - **Intent** — what an API write records: `202` plus a row the factory acts on, or a refusal (ADR-0023 §2).
 - **Cost ledger** — append-only `cost_event` rows; the run's cost, budgets and billing all derive from it (ADR-0013, ADR-0037, ADR-0040).
 - **Model snapshot** — a run's maker/checker models and credentials, frozen at intake (ADR-0026 §4).
@@ -78,8 +80,8 @@ These do not change without a new ADR.
 14. **Maker output is never evidence** (screenshots, self-reports) (ADR-0035, ADR-0050).
 15. **`@windkeel/verification` has zero runtime dependencies** — checked by `invariant:check` (ADR-0005).
 16. **An organization's MCP servers are the maker's alone**: the verifier never reaches them, and no token of theirs enters a sandbox — the first half checked by `invariant:check` (ADR-0048).
-16. **Plaintext customer secrets** exist only inside the one handler call that uses them; stored sealed (ADR-0026 §3, ADR-0034).
-17. **The factory core sits below its domains**: `src/factory` (except `workflow/`, `sweeps/`) never imports billing, intake, integrations, batches or schedules; it takes ports — checked by `arch:check` (ADR-0042).
+17. **Plaintext customer secrets** exist only inside the one handler call that uses them; stored sealed (ADR-0026 §3, ADR-0034, ADR-0051).
+18. **The factory core sits below its domains**: `src/factory` (except `workflow/`, `sweeps/`) never imports billing, intake, integrations, batches or schedules; it takes ports — checked by `arch:check` (ADR-0042).
 18. **Every API response matches the contract**: each route has a schema in `@windkeel/api-contract`, enforced on every 2xx in the test suite — checked by `arch:check` (ADR-0042).
 
 ## System map
@@ -103,7 +105,7 @@ GitHub / Slack / Linear / Jira ──┘           │ writes tasks, intents, si
 - **`apps/ingress`** — the HTTP surface on Vercel; imports the factory only through `@windkeel/factory/*`
   (`src/public/*.ts`: batches, billing, execution, github, intake, integrations, models, ops, repositories, runs, sandbox, schedules, tenancy, workflow).
 - **`apps/console`** — the web UI; server-side only holds tokens.
-- **`src/`** — the factory (`factory/`, `sandbox/`, `worker/` harness adapters, `github/`, `intake/`, `integrations/`, `batches/`, `billing/`, `schedules/`).
+- **`src/`** — the factory (`factory/`, `sandbox/`, `worker/` harness adapters, `github/`, `scm/` (GitLab, Bitbucket), `intake/`, `integrations/`, `batches/`, `billing/`, `schedules/`).
 - **`migrations/`** — forward-only SQL (ADR-0008). **`test/`** — `node:test` against `dist/`.
 - **`scripts/arch-check.mjs`** — boundary rules (one API contract, public factory surface, module size, SQL behind stores).
   **`scripts/invariant-check.mjs`** — ADR invariants above.

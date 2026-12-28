@@ -496,6 +496,8 @@ const VERCEL_SURFACE = [
   join(srcDir, "factory", "workflow", "merge-flow.ts"),
   // #312's ignored-mention feedback: the same shape, the same rule.
   join(srcDir, "factory", "workflow", "slack-feedback-flow.ts"),
+  // ADR-0051's GitLab issue event: the same shape, the same rule.
+  join(srcDir, "factory", "workflow", "scm-event-flow.ts"),
   join(srcDir, "factory", "workflow", "deployed-runner.ts"),
   join(srcDir, "factory", "workflow", "vercel-deployment.ts"),
 ];

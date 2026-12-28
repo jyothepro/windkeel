@@ -22,10 +22,12 @@ export {
 export {
   CommenterPermissionLookup,
   RunControl,
+  TRIGGER_LABELS,
   applyIssueCommand,
   authorizeCommenter,
   authorizeLabeler,
   cancelRunForIssue,
+  parseIssueCommand,
 } from "../factory/issue-commands.js";
 export {
   IntakeGitHub,

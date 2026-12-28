@@ -1,4 +1,6 @@
 const WORDS: Record<string, string> = {
+  read_token_can_push: "The read token can also push. The verifier holds that token, so make one that can only read the repository.",
+  repository_claimed: "Another organization already connected that repository. Disconnect it there first.",
   tenant_claimed:
     "Another organization already has this workspace connected. A workspace belongs to one organization at a time: disconnect it there first.",
   integration_not_connected:

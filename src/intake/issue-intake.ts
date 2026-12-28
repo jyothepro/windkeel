@@ -10,12 +10,12 @@ import {
 } from "../factory/repositories.js";
 import { taskRepositoryGranted } from "../factory/tenancy.js";
 import {
-  GITHUB_ISSUE_SOURCE,
   type IntakeDeps,
   type IntakeIssue,
   type IntakeRepository,
   type IntakeResult,
   issueReference,
+  issueSourceFor,
   riskFromLabels,
   runStartComment,
 } from "../factory/issue-intake.js";
@@ -62,7 +62,7 @@ export async function createTaskFromIssue(
   const existing = await getEngineeringTaskBySource(
     deps.db,
     repository.id,
-    GITHUB_ISSUE_SOURCE,
+    issueSourceFor(repository),
     reference,
   );
 
@@ -121,7 +121,7 @@ async function createFromIssue(
     deps.db,
     {
       repositoryId: repository.id,
-      sourceType: GITHUB_ISSUE_SOURCE,
+      sourceType: issueSourceFor(repository),
       sourceReference: reference,
       title: issue.title,
       description: issue.body,

@@ -73,6 +73,11 @@ export {
   repositorySecrets,
 } from "./repository-config.js";
 export {
+  connectRepository,
+  disconnectRepository,
+  repositoryConnections,
+} from "./repository-connections.js";
+export {
   approveRun,
   cancelRun,
   fixRun,

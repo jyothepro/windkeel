@@ -6,6 +6,7 @@ export const BYPASS_REASON =
 const MERGEABLE_WITHOUT_BYPASS = new Set(["CLEAN", "HAS_HOOKS", "UNSTABLE"]);
 
 export type RuleId =
+  | "host"
   | "enabled"
   | "pr-open"
   | "head-verified"

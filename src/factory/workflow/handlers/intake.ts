@@ -12,8 +12,9 @@ import {
   type SourceIssue,
 } from "../../criteria-gate.js";
 import { freezeRunMcpServers } from "../../mcp-servers.js";
-import { GITHUB_ISSUE_SOURCE } from "../../issue-intake.js";
+import { issueWebUrl } from "@windkeel/api-contract";
 import { defaultLog, describeError } from "../../log.js";
+import { issueNumberOf } from "../branch.js";
 import { approvalDeadlineAt, DEFAULT_APPROVAL_DEADLINE_SECONDS } from "../../rails.js";
 import {
   decideSplit,
@@ -483,12 +484,6 @@ async function sourceIssueOf(deps: StageDeps, task: EngineeringTask): Promise<So
   return { number: number ?? 0, url, title: task.title, body: task.description };
 }
 
-export function issueNumberOf(task: EngineeringTask): number | null {
-  if (task.sourceType !== GITHUB_ISSUE_SOURCE) return null;
-  const match = /#(\d+)$/.exec(task.sourceReference);
-  return match?.[1] ? Number(match[1]) : null;
-}
-
 async function issueUrlOf(
   deps: StageDeps,
   task: EngineeringTask,
@@ -497,7 +492,7 @@ async function issueUrlOf(
   if (number === null) return `windkeel:task/${task.id}`;
   const repository = await getRepository(deps.pool, task.repositoryId);
   if (!repository) return `windkeel:task/${task.id}`;
-  return `https://github.com/${repository.owner}/${repository.name}/issues/${number}`;
+  return issueWebUrl(`${repository.owner}/${repository.name}`, number) ?? `windkeel:task/${task.id}`;
 }
 
 async function comment(deps: StageDeps, task: EngineeringTask, body: string): Promise<void> {

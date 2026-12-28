@@ -6,7 +6,7 @@ import type { SandboxGitCredentials } from "../sandbox/git-credentials.js";
 import { scrubCloneCredentials } from "../sandbox/git-credentials.js";
 import { hardenedGit } from "../sandbox/git-hardening.js";
 import { detectEcosystems, installDependencies } from "../sandbox/dependencies.js";
-import { installPhasePolicy } from "../sandbox/network-phase.js";
+import { installPhasePolicy, repositoryHosts } from "../sandbox/network-phase.js";
 import type { SandboxHandle, SandboxProvider } from "../sandbox/provider.js";
 import { MIN_REDACTABLE_LENGTH, redactDeep, secretForms, secretRedactor } from "../sandbox/redact.js";
 import {
@@ -436,7 +436,7 @@ export async function buildEnvironmentSnapshot(
         ecosystems: await detectEcosystems(handle),
         systemTools: false,
         scanners: false,
-        extraHosts: [...hostsFromSecretValues(secrets.values), ...(setup?.egress ?? [])],
+        extraHosts: [...repositoryHosts(repository.cloneUrl), ...hostsFromSecretValues(secrets.values), ...(setup?.egress ?? [])],
       }),
     );
 

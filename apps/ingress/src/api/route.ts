@@ -94,6 +94,9 @@ export type RouteName =
   | "grants"
   | "createGrant"
   | "deleteGrant"
+  | "repositoryConnections"
+  | "connectRepository"
+  | "disconnectRepository"
   | "servicePrincipals"
   | "createServicePrincipal"
   | "deleteServicePrincipal"
@@ -225,6 +228,9 @@ export const ROUTES: readonly RouteDefinition[] = [
   { method: "GET", pattern: "/v1/repositories/grants", name: "grants", ...READ },
   { method: "POST", pattern: "/v1/repositories/grants", name: "createGrant", ...GRANTS },
   { method: "POST", pattern: "/v1/repositories/grants/:repositoryId/delete", name: "deleteGrant", ...GRANTS },
+  { method: "GET", pattern: "/v1/repositories/connections", name: "repositoryConnections", ...READ },
+  { method: "POST", pattern: "/v1/repositories/connections", name: "connectRepository", ...GRANTS },
+  { method: "POST", pattern: "/v1/repositories/connections/:connectionId/delete", name: "disconnectRepository", ...GRANTS },
   { method: "GET", pattern: "/v1/repositories/:repositoryId/secrets", name: "repositorySecrets", ...SECRETS },
   { method: "POST", pattern: "/v1/repositories/:repositoryId/secrets", name: "createRepositorySecret", ...SECRETS, command: true },
   { method: "POST", pattern: "/v1/repositories/:repositoryId/secrets/:key/delete", name: "deleteRepositorySecret", ...SECRETS, command: true },

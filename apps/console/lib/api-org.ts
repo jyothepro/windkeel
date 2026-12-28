@@ -9,6 +9,8 @@ import type {
   DeviceRequest,
   Invitation,
   Member,
+  RepositoryConnection,
+  RepositoryConnectionWithSecret,
   RepositoryGrant,
   Page,
 } from "./types.ts";
@@ -105,6 +107,24 @@ export async function createGrant(orgId: string, repositoryId: string, intake: b
 export async function deleteGrant(orgId: string, repositoryId: string): Promise<void> {
   if (!live()) sampleOnly();
   await request("POST", orgRoute(orgId, `/repositories/grants/${encodeURIComponent(repositoryId)}/delete`));
+}
+
+export async function listRepositoryConnections(orgId: string): Promise<RepositoryConnection[]> {
+  if (!live()) return fixtures.repositoryConnections();
+  return (await request<Page<RepositoryConnection>>("GET", orgRoute(orgId, "/repositories/connections"))).items;
+}
+
+export async function connectRepository(
+  orgId: string,
+  input: { url: string; apiToken: string; pushToken: string; readToken: string; intake: boolean },
+): Promise<RepositoryConnectionWithSecret> {
+  if (!live()) sampleOnly();
+  return request<RepositoryConnectionWithSecret>("POST", orgRoute(orgId, "/repositories/connections"), input);
+}
+
+export async function disconnectRepository(orgId: string, connectionId: string): Promise<void> {
+  if (!live()) sampleOnly();
+  await request("POST", orgRoute(orgId, `/repositories/connections/${encodeURIComponent(connectionId)}/delete`));
 }
 
 export async function listAuditEvents(

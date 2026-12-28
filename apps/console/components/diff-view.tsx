@@ -1,3 +1,4 @@
+import { pullRequestDiffUrl } from "@windkeel/api-contract";
 import { parsePatch, type PatchFile } from "../lib/patch.ts";
 import { CommentableRow } from "./diff-comment.tsx";
 import { shortSha } from "../lib/format.ts";
@@ -34,7 +35,7 @@ export function DiffView({
         {pullRequestUrl ? (
           <>
             {" "}
-            · <a href={`${pullRequestUrl}/files`}>on the pull request</a>
+            · <a href={pullRequestDiffUrl(pullRequestUrl)}>on the pull request</a>
           </>
         ) : null}
       </p>

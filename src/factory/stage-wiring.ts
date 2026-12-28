@@ -4,6 +4,7 @@ import { toolInstalled, type ExecutionEnvironment } from "@windkeel/verification
 import { LocalExecutionEnvironment } from "@windkeel/verification/exec/local.js";
 import { S3EvidenceStorage } from "./evidence-storage.js";
 import { githubClientFromEnv } from "../github/rest.js";
+import { RoutedScmClient, routedPushTokenIssuer } from "../scm/routed.js";
 import type { GitHubClient } from "../github/client.js";
 import { SandboxGitCredentials } from "../sandbox/git-credentials.js";
 import { FakeSandboxProvider } from "../sandbox/fake.js";
@@ -32,7 +33,7 @@ import { readRunModelConfig } from "./workflow/run-models.js";
 import type { StageHandler, WorkflowProvider } from "./workflow/provider.js";
 import { withRepositoryGrant } from "./workflow/repository-grant-gate.js";
 import { learnAfterLoop } from "./workflow/knowledge-flow.js";
-import type { WorkerConfig } from "./worker-config.js";
+import { secretPrivateKeys, type WorkerConfig } from "./worker-config.js";
 
 export type Log = (message: string, fields?: Record<string, unknown>) => void;
 
@@ -228,7 +229,10 @@ export function buildStageDeps(
   const defaultHarness = enabledHarnesses(process.env).find((harness) => harness.default)?.id;
 
   const githubClient =
-    overrides.github ?? (process.env["GITHUB_APP_ID"] ? githubClientFromEnv() : null);
+    overrides.github ??
+    (process.env["GITHUB_APP_ID"]
+      ? new RoutedScmClient({ pool, github: githubClientFromEnv(), privateKeys: () => secretPrivateKeys(config) })
+      : null);
 
   const deps: StageDeps = {
     pool,
@@ -303,7 +307,12 @@ export function buildStageDeps(
               (built?.mode === "vercel"
                 ? new VercelHumanWorkspaceProvider(sandboxCredentialsFromEnv()!)
                 : new FakeHumanWorkspaceProvider()),
-            ...(githubClient ? { pushTokens: githubPushTokenIssuer(githubClient) } : {}),
+            ...(githubClient ? {
+                  pushTokens: routedPushTokenIssuer(
+                    { pool, privateKeys: () => secretPrivateKeys(config) },
+                    githubPushTokenIssuer(githubClient),
+                  ),
+                } : {}),
           },
         }
       : {}),

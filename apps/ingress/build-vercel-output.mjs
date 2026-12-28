@@ -23,6 +23,9 @@ const ENVIRONMENT_SNAPSHOT_WORKFLOW_ID =
 const SLACK_MENTION_FEEDBACK_WORKFLOW_ID =
   "workflow//./factory/workflow/slack-feedback-flow//orqonSlackMentionFeedbackFlow";
 
+const SCM_ISSUE_EVENT_WORKFLOW_ID =
+  "workflow//./factory/workflow/scm-event-flow//orqonScmIssueEventFlow";
+
 const WEBHOOK_MAX_DURATION_SECONDS = 30;
 
 const SWEEP_MAX_DURATION_SECONDS = 300;
@@ -317,6 +320,13 @@ async function assertWorkflowId() {
       `The deployed bundle registers no workflow called ${SLACK_MENTION_FEEDBACK_WORKFLOW_ID}.\n` +
         `It registers: ${ids.length ? ids.join(", ") : "(nothing)"}\n` +
         "The Slack intake starts that id for an ignored mention; without it no mention gets feedback.",
+    );
+  }
+  if (!ids.includes(SCM_ISSUE_EVENT_WORKFLOW_ID)) {
+    throw new Error(
+      `The deployed bundle registers no workflow called ${SCM_ISSUE_EVENT_WORKFLOW_ID}.\n` +
+        `It registers: ${ids.length ? ids.join(", ") : "(nothing)"}\n` +
+        "The GitLab intake starts that id for a labelled issue; without it no issue starts a run.",
     );
   }
   return ids;

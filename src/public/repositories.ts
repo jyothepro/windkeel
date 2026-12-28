@@ -53,3 +53,19 @@ export {
   listRepositorySecrets,
   putRepositorySecret,
 } from "../factory/repository-secrets.js";
+export {
+  ScmConnectionError,
+  checkRepositoryAccess,
+  deleteScmConnection,
+  gitlabHosts,
+  listScmConnections,
+  parseRepositoryAddress,
+  parseTokens,
+  saveScmConnection,
+} from "../scm/connect.js";
+export {
+  ScmConnection,
+} from "../scm/connections.js";
+export {
+  ScmFetch,
+} from "../scm/http.js";

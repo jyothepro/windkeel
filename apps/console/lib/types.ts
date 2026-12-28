@@ -46,6 +46,8 @@ export type {
   Role,
   Member,
   Invitation,
+  RepositoryConnection,
+  RepositoryConnectionWithSecret,
   RepositoryGrant,
   DeviceRequest,
   AccessRole,

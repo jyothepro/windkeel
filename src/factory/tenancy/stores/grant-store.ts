@@ -64,9 +64,13 @@ export async function selectGrantFacts(
   const { rows } = await db.query(
     `select
        (select account_id from organization where id = $1) as org_account,
-       (select c.account_id from repository r
-          join scm_connection c on c.installation_id = r.github_installation_id
-         where r.id = $2) as repo_account,
+       coalesce(
+         (select c.account_id from repository r
+            join scm_connection c on c.installation_id = r.github_installation_id
+           where r.id = $2),
+         (select o.account_id from scm_repository_connection s
+            join organization o on o.id = s.organization_id
+           where s.repository_id = $2)) as repo_account,
        exists (select 1 from repository where id = $2) as repo_exists,
        exists (select 1 from repository_grant
                 where repository_id = $2 and organization_id <> $1) as held_elsewhere,

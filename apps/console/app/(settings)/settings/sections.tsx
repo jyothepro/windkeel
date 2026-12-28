@@ -2,6 +2,7 @@ import { Banner } from "../../../components/banner.tsx";
 import { ConfirmAction } from "../../../components/confirm-action.tsx";
 import { RoleSelect, SimpleForm } from "../../../components/simple-form.tsx";
 import { ThemeControl } from "../../../components/theme-control.tsx";
+import { HostedRepositories } from "./hosted-repositories.tsx";
 import { TokenForm } from "../../../components/token-form.tsx";
 import {
   apiMode,
@@ -344,6 +345,7 @@ export async function Access({ org }: { org: OrganizationView }) {
           </p>
         )}
       </section>
+      <HostedRepositories org={org} />
     </>
   );
 }

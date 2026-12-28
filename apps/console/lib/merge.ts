@@ -1,4 +1,5 @@
 export type MergeRuleId =
+  | "host"
   | "enabled"
   | "pr-open"
   | "head-verified"
@@ -72,6 +73,8 @@ export function ruleInWords(rule: MergeRule): string {
   if (rule.id === "bypass") return rule.checked ? rule.reason : "Windkeel couldn't tell whether the repository lets you bypass its protection, so it won't merge as you — try again in a moment";
   if (!rule.checked) return "GitHub couldn't be read just now, so Windkeel can't tell whether it can merge — try again in a moment";
   switch (rule.id) {
+    case "host":
+      return rule.reason;
     case "enabled":
       return "Merging from Windkeel isn't on for this deployment";
     case "org-allows":

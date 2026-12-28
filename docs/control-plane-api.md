@@ -53,6 +53,7 @@ credential.
 | `GET /v1/members`, `POST /v1/members/{id}/role`, `POST /v1/members/{id}/delete` | `runs.read` to list, `members.manage` to change |
 | `GET` / `POST /v1/invitations`, `POST /v1/invitations/{id}/delete` | `members.manage`. Invites a GitHub login, matched on its numeric id |
 | `GET` / `POST /v1/repositories/grants`, `POST /v1/repositories/grants/{id}/delete` | `runs.read` to list, `repositories.manage` to change |
+| `GET` / `POST /v1/repositories/connections`, `POST /v1/repositories/connections/{id}/delete` | `runs.read` to list, `repositories.manage` to change. GitLab and Bitbucket repositories — see [gitlab-bitbucket.md](gitlab-bitbucket.md) |
 | `GET` / `POST /v1/service-principals`, `DELETE /v1/service-principals/{id}` (or `POST …/{id}/delete`) | `tokens.manage`. See [service principals](#service-principals) |
 | `GET` / `POST /v1/service-principals/{id}/tokens`, `DELETE …/tokens/{tokenId}` (or `POST …/tokens/{tokenId}/revoke`) | `tokens.manage` |
 | `GET` / `POST /v1/integrations`, `DELETE /v1/integrations/{id}`, `POST /v1/integrations/{id}/routes`, `PATCH` / `DELETE /v1/integrations/{id}/routes/{routeId}` | `runs.read` to list, `integrations.manage` to change. Slack, Linear and Jira workspaces and where their work goes — see [integrations.md](integrations.md) |

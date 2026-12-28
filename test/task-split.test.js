@@ -60,6 +60,7 @@ const candidate = (over = {}) => ({
 
 test("only a big task a person filed is considered, and only once", () => {
   assert.equal(shouldConsiderSplit(candidate()), true);
+  assert.equal(shouldConsiderSplit(candidate({ sourceType: "gitlab_issue" })), true);
   assert.equal(shouldConsiderSplit(candidate({ acceptanceCriteria: criteria(5) })), false);
   assert.equal(shouldConsiderSplit(candidate({ acceptanceCriteria: [], description: "x".repeat(4_000) })), true);
   assert.equal(shouldConsiderSplit(candidate({ acceptanceCriteria: [], splitMode: "propose" })), true);

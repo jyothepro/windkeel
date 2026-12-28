@@ -48,7 +48,7 @@ export class SandboxGitCredentials {
     const permissions = ROLE_PERMISSIONS[role];
     const minted = await this.github.mintInstallationToken({ repository, permissions });
     const credential: SandboxGitCredential = {
-      username: GIT_TOKEN_USERNAME,
+      username: minted.username ?? GIT_TOKEN_USERNAME,
       token: minted.token,
       permission: minted.permissions.contents === "write" ? "write" : "read",
       expiresAt: minted.expiresAt,

@@ -334,6 +334,25 @@ export const RepositoryGrantSchema = z.object({
 });
 export type RepositoryGrant = z.infer<typeof RepositoryGrantSchema>;
 
+export const RepositoryConnectionSchema = z.object({
+  id: z.string(),
+  repositoryId: z.string(),
+  provider: z.enum(["gitlab", "bitbucket"]),
+  host: z.string(),
+  fullName: z.string(),
+  last4: z.object({ api: z.string(), push: z.string(), read: z.string() }),
+  webhookPath: z.string(),
+  createdAt: iso,
+  updatedAt: iso,
+});
+export type RepositoryConnection = z.infer<typeof RepositoryConnectionSchema>;
+
+export const RepositoryConnectionWithSecretSchema = z.object({
+  connection: RepositoryConnectionSchema,
+  secret: z.string(),
+});
+export type RepositoryConnectionWithSecret = z.infer<typeof RepositoryConnectionWithSecretSchema>;
+
 export const DeviceRequestSchema = z.object({
   userCode: z.string(),
   machineName: z.string(),

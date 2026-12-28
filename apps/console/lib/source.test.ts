@@ -59,6 +59,13 @@ test("Jira links use only the site's origin; Linear links only Linear's hosts", 
   assert.equal(linear("https://linear.app.evil.example/x"), null);
 });
 
+test("a GitLab issue links to its own host", () => {
+  const source = describeSource(task("gitlab_issue", "gitlab.example.com/group/sub/api#12"));
+  assert.equal(source.label, "GitLab");
+  assert.equal(source.href, "https://gitlab.example.com/group/sub/api/-/issues/12");
+  assert.equal(describeSource(task("gitlab_issue", "javascript:alert(1)#1")).href, null);
+});
+
 test("a link is offered only when the context allows one, and only over https", () => {
   assert.equal(describeSource({ sourceType: "linear", sourceReference: "linear:o:i" }).href, null);
   assert.equal(describeSource(task("slack", "", { teamId: "T1" })).href, null);
