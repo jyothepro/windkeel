@@ -183,5 +183,7 @@ async function dispatch(
       return actions.pullRequestReview(intent, context);
     case "pr_fix":
       return actions.pullRequestFix(intent, context);
+    case "ci_check":
+      return actions.ciCheckCompleted(intent, context);
   }
 }

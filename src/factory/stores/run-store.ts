@@ -42,6 +42,7 @@ export interface RunFollowUp {
   baseSha: string | null;
   requestedBy: string;
   notes: string | null;
+  cause?: "review" | "ci_failure";
 }
 
 export type NewEngineeringRun = Pick<

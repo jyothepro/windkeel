@@ -24,6 +24,7 @@ import {
 import type { WorkflowProvider } from "@windkeel/factory/workflow";
 import type { ActionContext, ActionResult, AuthorizedCommand, AuthorizedFix, IngressActions } from "./actions.js";
 import { fixReviewFeedback } from "./review-fix.js";
+import { handleCiCheck, type CheckLister } from "./ci-failure.js";
 import { recordReviewFeedback } from "@windkeel/factory/runs";
 import { GITHUB_INTAKE_SOURCE } from "./handler.js";
 import type { Intent, ReviewFeedbackFacts } from "./interpret.js";
@@ -85,6 +86,8 @@ export function runEnqueuer(config: EnqueuerConfig): RunEnqueuer {
 export interface WindkeelActionsDeps {
   github: IntakeGitHub;
   enqueue: RunEnqueuer;
+
+  checks?: CheckLister;
 
   intake?: Parameters<typeof createTaskFromIssue>[0]["config"];
 }
@@ -231,6 +234,33 @@ export function windkeelActions(deps: WindkeelActionsDeps): IngressActions {
       );
       await recordIntent(context, `pr_fix:${result.outcome.kind}`);
       return result.afterCommit;
+    },
+
+    async ciCheckCompleted(intent: Extract<Intent, { kind: "ci_check" }>, context: ActionContext): Promise<ActionResult> {
+      const checks = deps.checks;
+      if (!checks) {
+        await context.ignore("this deployment cannot list check runs, so failing CI is not acted on");
+        return;
+      }
+      const outcomes: string[] = [];
+      const afters: Array<() => Promise<void>> = [];
+      for (const pullNumber of intent.pullNumbers) {
+        const result = await handleCiCheck(
+          { db: context.db, control: deps.enqueue, github: deps.github, checks },
+          { repositoryId: context.repositoryId, repository: intent.repository, pullNumber },
+          intent.check,
+        );
+        outcomes.push(result.outcome);
+        afters.push(result.afterCommit);
+      }
+      if (outcomes.every((outcome) => outcome.startsWith("ignored:"))) {
+        await context.ignore(outcomes.map((outcome) => outcome.slice("ignored:".length)).join("; "));
+        return;
+      }
+      await recordIntent(context, `ci_check:${outcomes.filter((outcome) => !outcome.startsWith("ignored:")).join(",")}`);
+      return async () => {
+        for (const after of afters) await after();
+      };
     },
   };
 }

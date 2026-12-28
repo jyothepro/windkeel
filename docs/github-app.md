@@ -43,7 +43,7 @@ Nothing else. No Actions, no Administration, no Webhooks management, and nothing
 organization-level. Windkeel fails a run loudly if a permission it needs is missing (ADR-0009 §6); it
 never degrades quietly, so an over-broad grant buys you nothing.
 
-### Subscribe to exactly five events
+### Subscribe to exactly six events
 
 - **Issues** — `labeled` triggers a run, `unlabeled` cancels it.
 - **Issue comment** — `created`, for `/windkeel approve` and `/windkeel cancel`.
@@ -52,6 +52,9 @@ never degrades quietly, so an over-broad grant buys you nothing.
   pull request Windkeel opened, becomes a **suggested** repository-knowledge note (#432, ADR-0032).
 - **Pull request review comment** — `created`, the same for an inline comment, recording its path
   and line.
+- **Check run** — `completed`. A failed check on the commit Windkeel verified starts a fix on the
+  same pull request once every check has finished, at most twice in a row (ADR-0044). **Checks:
+  Read & write** already covers it.
 
 Review feedback is never applied on its own: it waits under *Knowledge → Suggested* until a person
 accepts it. Reviews and comments by bots, Windkeel's own included, are ignored, and so is an approval.

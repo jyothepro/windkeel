@@ -1,6 +1,6 @@
 # ADR-0009: The Milestone 6 GitHub App — permissions, events, triggers, and PR conventions
 
-- Status: Accepted; amended by ADR-0019, ADR-0029 (proposed), ADR-0043
+- Status: Accepted; amended by ADR-0019, ADR-0029 (proposed), ADR-0043, ADR-0044
 - Date: 2026-08-17
 
 ## Context

@@ -41,6 +41,17 @@ export {
   supersededReason,
 } from "../factory/review-fix.js";
 export {
+  CI_FIX_ACTOR,
+  CheckState,
+  CiCheckFacts,
+  CiFixPlan,
+  MAX_AUTOMATIC_CI_FIXES,
+  isWindkeelCheck,
+  markCiFailuresNotified,
+  noteCiCheck,
+  planCiFix,
+} from "../factory/ci-failure.js";
+export {
   getMakerScreenshot,
   isPng,
   listMakerScreenshots,

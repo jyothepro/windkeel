@@ -18,6 +18,7 @@ primeSchemaCheck(pool);
 const github = githubClientFromEnv();
 const actions = windkeelActions({
   github,
+  checks: github,
   enqueue: runEnqueuer({
     connectionString: ingressConfig.databaseUrl,
   }),
