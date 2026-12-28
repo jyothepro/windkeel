@@ -12,6 +12,7 @@ import { installGitCredential, removeGitCredential } from "./git-credentials.js"
 import { SandboxGoneError, type SandboxAttachOptions } from "./provider.js";
 import type {
   CredentialBrokerRule,
+  NetworkEndpoint,
   NetworkPolicy,
   SandboxCreateOptions,
   SandboxHandle,
@@ -109,6 +110,7 @@ class VercelSandboxHandle implements SandboxHandle {
   private destroyed = false;
   private cachedUsage: SandboxUsage | null = null;
   private narrowedDomains: string[] | undefined;
+  private endpoints: NetworkEndpoint[] = [];
   private credentialRules: CredentialBrokerRule[] = [];
 
   constructor(sandbox: Sandbox, role: SandboxRole, checkoutPath: string, narrowedDomains?: string[]) {
@@ -200,6 +202,7 @@ class VercelSandboxHandle implements SandboxHandle {
 
   async updateNetworkPolicy(policy: NetworkPolicy): Promise<void> {
     this.narrowedDomains = policy.allowedDomains ?? [];
+    this.endpoints = policy.endpoints ?? [];
     await this.syncNetworkPolicy();
   }
 
@@ -212,7 +215,7 @@ class VercelSandboxHandle implements SandboxHandle {
     const allow =
       this.narrowedDomains === undefined
         ? await buildCredentialBrokerAllowMap(this.credentialRules)
-        : await buildPhaseAllowMap({ mode: "allowlist", allowedDomains: this.narrowedDomains }, this.credentialRules);
+        : await buildPhaseAllowMap({ mode: "allowlist", allowedDomains: this.narrowedDomains, endpoints: this.endpoints }, this.credentialRules);
     await this.sandbox.update({ networkPolicy: { allow } });
   }
 

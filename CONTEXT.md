@@ -32,6 +32,8 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
 - **Knowledge** — repository/organization notes and learned lessons injected into the maker's first prompt (ADR-0032).
 - **Playbook** — an organization's versioned template for a kind of work: maker instructions, extra criteria,
   verifier requirements that can only strengthen (ADR-0033).
+- **MCP server** — a remote tool server an organization connects for its maker; the token stays at the egress proxy,
+  and a run's servers are frozen when it is planned (ADR-0048). Not Windkeel's own MCP server (`windkeel mcp`).
 - **Batch** — a group of ordinary tasks (fan-out or multi-repo) paced under concurrency and spend limits; never a gate (ADR-0036).
 - **Split** — a model's proposal to run one big task as a batch of sub-tasks that own disjoint paths; a person approves it (ADR-0047).
 - **Owned paths** — the only files a task may change, when it has such a list; the verifier blocks a diff that leaves it (ADR-0046).
@@ -74,6 +76,7 @@ These do not change without a new ADR.
 13. **Windkeel never merges, approves or marks ready as the App**; a person merges as themselves, only the verified SHA — checked by `invariant:check` (ADR-0009, ADR-0023 §4, ADR-0029 §5).
 14. **Maker output is never evidence** (screenshots, self-reports) (ADR-0035).
 15. **`@windkeel/verification` has zero runtime dependencies** — checked by `invariant:check` (ADR-0005).
+16. **An organization's MCP servers are the maker's alone**: the verifier never reaches them, and no token of theirs enters a sandbox — the first half checked by `invariant:check` (ADR-0048).
 16. **Plaintext customer secrets** exist only inside the one handler call that uses them; stored sealed (ADR-0026 §3, ADR-0034).
 17. **The factory core sits below its domains**: `src/factory` (except `workflow/`, `sweeps/`) never imports billing, intake, integrations, batches or schedules; it takes ports — checked by `arch:check` (ADR-0042).
 18. **Every API response matches the contract**: each route has a schema in `@windkeel/api-contract`, enforced on every 2xx in the test suite — checked by `arch:check` (ADR-0042).

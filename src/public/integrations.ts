@@ -12,6 +12,13 @@ export {
   updateRoute,
 } from "../integrations/connections.js";
 export {
+  McpServer,
+  createMcpServer,
+  deleteMcpServer,
+  listMcpServers,
+  updateMcpServer,
+} from "../factory/mcp-servers.js";
+export {
   PROVIDERS,
   isProvider,
 } from "../integrations/errors.js";

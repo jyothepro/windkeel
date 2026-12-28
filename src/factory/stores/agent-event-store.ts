@@ -41,3 +41,17 @@ export async function insertBrowserUnavailableEvent(
     [engineeringRunId, agentRunId, payload],
   );
 }
+
+export async function insertToolServerUnavailableEvent(
+  db: Queryable,
+  engineeringRunId: string,
+  agentRunId: string,
+  payload: string,
+): Promise<void> {
+  await db.query(
+    `insert into agent_event (engineering_run_id, agent_run_id, ordinal, type, payload)
+     values ($1, $2, null, 'tool_server_unavailable', $3::jsonb)
+     on conflict (agent_run_id, (payload ->> 'server')) where type = 'tool_server_unavailable' and ordinal is null do nothing`,
+    [engineeringRunId, agentRunId, payload],
+  );
+}

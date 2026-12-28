@@ -107,6 +107,8 @@ function integrationError(err: Error): ApiResult | null {
 
     case "AttachmentError":
 
+    case "McpServerError":
+
     case "ModelCredentialError":
 
     case "ModelPolicyError":

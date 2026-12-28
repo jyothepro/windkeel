@@ -120,6 +120,10 @@ export type RouteName =
   | "updateWebhookEndpoint"
   | "deleteWebhookEndpoint"
   | "rotateWebhookEndpoint"
+  | "mcpServers"
+  | "createMcpServer"
+  | "updateMcpServer"
+  | "deleteMcpServer"
   | "modelCredentials"
   | "createModelCredential"
   | "rotateModelCredential"
@@ -318,6 +322,11 @@ export const ROUTES: readonly RouteDefinition[] = [
   { method: "PATCH", pattern: "/v1/webhook-endpoints/:endpointId", name: "updateWebhookEndpoint", ...INTEGRATIONS },
   { method: "DELETE", pattern: "/v1/webhook-endpoints/:endpointId", name: "deleteWebhookEndpoint", ...INTEGRATIONS },
   { method: "POST", pattern: "/v1/webhook-endpoints/:endpointId/rotate", name: "rotateWebhookEndpoint", ...INTEGRATIONS },
+
+  { method: "GET", pattern: "/v1/mcp-servers", name: "mcpServers", ...READ },
+  { method: "POST", pattern: "/v1/mcp-servers", name: "createMcpServer", ...INTEGRATIONS },
+  { method: "PATCH", pattern: "/v1/mcp-servers/:serverId", name: "updateMcpServer", ...INTEGRATIONS },
+  { method: "DELETE", pattern: "/v1/mcp-servers/:serverId", name: "deleteMcpServer", ...INTEGRATIONS },
 
   { method: "GET", pattern: "/v1/model-credentials", name: "modelCredentials", organization: true, permission: "models.read" },
   { method: "POST", pattern: "/v1/model-credentials", name: "createModelCredential", ...MODELS },

@@ -26,6 +26,7 @@ import {
   ScreenshotElementsSchema,
   SelfViewSchema,
   ServicePrincipalSchema,
+  McpServerSchema,
   WebhookEndpointSchema,
 } from "./views.js";
 import {
@@ -217,6 +218,11 @@ export const routeResponses = {
   updateWebhookEndpoint: z.object({ endpoint: WebhookEndpointSchema }),
   deleteWebhookEndpoint: Deleted,
   rotateWebhookEndpoint: WebhookEndpointWithSecret,
+
+  mcpServers: list(McpServerSchema),
+  createMcpServer: z.object({ server: McpServerSchema }),
+  updateMcpServer: z.object({ server: McpServerSchema }),
+  deleteMcpServer: Deleted,
 
   modelCredentials: list(ModelCredential),
   createModelCredential: CredentialWithValidation,

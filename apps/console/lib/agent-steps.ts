@@ -1,6 +1,6 @@
 import type { AgentStep, RunEvent } from "./types.ts";
 
-export type StepTool = "run" | "test" | "edit" | "think" | "retry" | "fail" | "browser";
+export type StepTool = "run" | "test" | "edit" | "think" | "retry" | "fail" | "browser" | "tool";
 
 export interface StepRow {
   kind: "step";
@@ -92,10 +92,12 @@ export function foldFeed(events: readonly RunEvent[], live: boolean): FeedItem[]
 
 const RECONNECT = /^Reconnecting\.\.\.\s*(\d+\/\d+)\s*(?:\((.*)\))?\s*$/s;
 
+const toolTarget = (event: AgentStep) => `${event.server ?? ""} ${event.tool ?? ""}`.trim();
+
 function apply(turn: Turn, open: Map<string, number>, event: AgentStep, cursor: string, at: string): void {
   const key = `${turn.agentRunId}:${cursor}`;
   const reconnect = event.type === "failed" ? RECONNECT.exec(event.error ?? "") : null;
-  const note = event.type === "screenshot" || event.type === "browser_unavailable";
+  const note = event.type === "screenshot" || event.type === "browser_unavailable" || event.type === "tool_server_unavailable";
   if (!note && event.type !== "completed" && (event.type !== "failed" || reconnect)) {
     turn.ended = false;
     turn.failed = false;
@@ -153,6 +155,28 @@ function apply(turn: Turn, open: Map<string, number>, event: AgentStep, cursor: 
       }
       return;
     }
+    case "tool_started": {
+      const target = toolTarget(event);
+      open.set(`tool:${target}`, turn.rows.length);
+      turn.rows.push({ kind: "step", key, tool: "tool", verb: "tool", target, meta: null, state: "running", detail: null, startedAt: at });
+      return;
+    }
+    case "tool_finished": {
+      const target = toolTarget(event);
+      const failed = event.ok === false;
+      const row: StepRow = { kind: "step", key, tool: "tool", verb: "tool", target, meta: failed ? "failed" : null, state: failed ? "failed" : "done", detail: null, startedAt: null, endedAt: at };
+      const index = open.get(`tool:${target}`);
+      if (index === undefined) turn.rows.push(row);
+      else {
+        const started = turn.rows[index] as StepRow;
+        turn.rows[index] = { ...row, key: started.key, startedAt: started.startedAt ?? null };
+        open.delete(`tool:${target}`);
+      }
+      return;
+    }
+    case "tool_server_unavailable":
+      turn.rows.push({ kind: "step", key, tool: "tool", verb: "tool", target: `${event.server ?? "MCP server"} unavailable — the maker worked without it`, meta: null, state: "done", detail: event.reason ?? null });
+      return;
     case "file_changed":
       turn.rows.push({ kind: "step", key, tool: "edit", verb: "edit", target: event.path ?? "", meta: event.kind === "add" ? "new file" : event.kind === "delete" ? "deleted" : null, state: "done", detail: null });
       return;

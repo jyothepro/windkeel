@@ -1,6 +1,6 @@
 import type { NetworkPolicyRule } from "@vercel/sandbox";
 import { isModelProvider, PROVIDERS } from "@windkeel/verification/providers/catalog.js";
-import type { CredentialBrokerRule, NetworkPolicy } from "./provider.js";
+import type { CredentialBrokerRule, NetworkEndpoint, NetworkPolicy } from "./provider.js";
 
 export type BrokerAuthHeader = "Authorization" | "x-api-key";
 
@@ -45,8 +45,39 @@ async function headerValue(rule: CredentialBrokerRule, caller: string): Promise<
       );
     }
   }
-  if (rule.header.toLowerCase() !== "authorization") return secret;
+  return formattedHeader(rule.header, secret);
+}
+
+function formattedHeader(header: string, secret: string): string {
+  if (header.toLowerCase() !== "authorization") return secret;
   return /^\S+\s/.test(secret) ? secret : `Bearer ${secret}`;
+}
+
+const ENDPOINT_METHODS = ["POST", "GET", "DELETE"];
+
+async function endpointRule(endpoint: NetworkEndpoint): Promise<NetworkPolicyRule> {
+  const headers: Record<string, string> = { Host: endpoint.domain };
+  if (endpoint.auth) {
+    const secret = await endpoint.auth.resolveSecret();
+    if (!secret) throw new Error(`buildPhaseAllowMap: the credential for ${endpoint.label} opened empty`);
+    headers[endpoint.auth.header] = formattedHeader(endpoint.auth.header, secret);
+  }
+  return { match: { path: { exact: endpoint.path }, method: ENDPOINT_METHODS }, transform: [{ headers }] };
+}
+
+async function addEndpoints(
+  allow: Record<string, NetworkPolicyRule[]>,
+  endpoints: readonly NetworkEndpoint[],
+): Promise<void> {
+  const taken = new Set(Object.keys(allow));
+  const byDomain = new Map<string, NetworkPolicyRule[]>();
+  for (const endpoint of endpoints) {
+    if (taken.has(endpoint.domain)) {
+      throw new Error(`buildPhaseAllowMap: ${endpoint.label} is on ${endpoint.domain}, which this phase already uses`);
+    }
+    byDomain.set(endpoint.domain, [...(byDomain.get(endpoint.domain) ?? []), await endpointRule(endpoint)]);
+  }
+  for (const [domain, rules] of byDomain) allow[domain] = [...rules, { response: { statusCode: 403 } }];
 }
 
 export async function buildCredentialBrokerAllowMap(
@@ -74,5 +105,6 @@ export async function buildPhaseAllowMap(
       { transform: [{ headers: { [rule.header]: await headerValue(rule, "buildPhaseAllowMap") } }] },
     ];
   }
+  await addEndpoints(allow, policy.endpoints ?? []);
   return allow;
 }

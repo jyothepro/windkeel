@@ -375,6 +375,14 @@ async function dispatch(
         return await handlers.deleteWebhookEndpoint(deps, scope, params["endpointId"]!);
       case "rotateWebhookEndpoint":
         return await handlers.rotateWebhookEndpoint(deps, scope, params["endpointId"]!);
+      case "mcpServers":
+        return await handlers.mcpServers(deps, scope);
+      case "createMcpServer":
+        return await handlers.createMcpServer(deps, scope, request.body);
+      case "updateMcpServer":
+        return await handlers.updateMcpServer(deps, scope, params["serverId"]!, request.body);
+      case "deleteMcpServer":
+        return await handlers.deleteMcpServer(deps, scope, params["serverId"]!);
       case "modelCredentials":
         return await modelHandlers.modelCredentials(deps, scope, request.query);
       case "createModelCredential":

@@ -471,6 +471,8 @@ test("intake freezes a re-run's choice; a run that already has a snapshot keeps 
     assert.equal(after.modelConfig.maker.model, "gpt-5-mini");
     assert.equal(after.modelConfig.maker.source, "run");
     assert.equal(after.selectedModel, "gpt-5-mini");
+    const { rows: planned } = await pool.query("select mcp_servers from engineering_run where id = $1", [run.id]);
+    assert.deepEqual(planned[0].mcp_servers, [], "ADR-0048: the plan freezes the run's MCP servers, none here");
 
     // Nothing re-resolves a frozen run: a later change to its override row is not read.
     const frozen = await insertEngineeringRun(pool, { taskId: task.id, spendCapUsd: 25, wallClockCapSeconds: 7200 });

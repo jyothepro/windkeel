@@ -17,6 +17,7 @@ import { CODEX_API_KEY_PLACEHOLDER, resolvedModelKeyRule } from "../dist/sandbox
 import { WorkerRouteChangedError } from "../dist/worker/adapter.js";
 import { codexModelArgs } from "../dist/worker/codex/adapter.js";
 import { getModelCredential, putModelCredential, revokeModelCredential } from "../dist/factory/model-credentials.js";
+import { createMcpServer, deleteMcpServer, freezeRunMcpServers } from "../dist/factory/mcp-servers.js";
 import { generateSecretKeyPair } from "../dist/factory/secret-box.js";
 import { getEngineeringRun, insertEngineeringRun, insertEngineeringTask, listAgentRuns } from "../dist/factory/repositories.js";
 import { advanceRun } from "../dist/factory/run-service.js";
@@ -528,6 +529,39 @@ test("the route refuses what the maker cannot use: a private base_url, Anthropic
     await pool.end();
     await dropMigratedDatabase(schema);
   }
+});
+
+test("the implementing stage launches Codex with the run's MCP servers, and names the one removed since", { skip }, async () => {
+  const token = "mcp-token-not-real-7f3a";
+  let doomed;
+  await withRun(
+    async ({ pool, run, stub, handles, diagnostics, schema }) => {
+      const invoked = await stub.invocations();
+      assert.match(invoked, /-c mcp_servers\.docs=\{ url = "https:\/\/mcp\.example\.com\/mcp" \}/);
+      assert.ok(!invoked.includes("wiki"));
+      assert.match(invoked, /connected these MCP servers for you: `docs`/);
+      const opened = handles[0].calls.filter((c) => c.type === "policy" && c.policy.endpoints);
+      assert.deepEqual(opened.map((c) => c.policy.endpoints.map((e) => e.path)), [["/mcp"]], "open for the launch only");
+      assert.equal(await opened[0].policy.endpoints[0].auth.resolveSecret(), token);
+      const { rows } = await pool.query("select payload from agent_event where type = 'tool_server_unavailable'");
+      assert.deepEqual(rows.map((r) => r.payload.server), ["wiki"]);
+      for (const where of [await everyRow(pool, schema), JSON.stringify(handles.map((h) => h.calls)), JSON.stringify(diagnostics), invoked]) {
+        assert.ok(!where.includes(token));
+      }
+    },
+    {
+      modelConfig: (credential) => snapshotWith(routerMaker(credential)),
+      before: async ({ pool, org }) => {
+        const add = (name, url) =>
+          createMcpServer(pool, { organizationId: org, name, url, token, publicKey: PAIR.publicKey, endpoint: { resolve: async () => ["93.184.216.34"] } });
+        await add("docs", "https://mcp.example.com/mcp");
+        doomed = await add("wiki", "https://wiki.example.com/mcp");
+        const { rows } = await pool.query("select id from engineering_run");
+        await freezeRunMcpServers(pool, rows[0].id, { organizationId: org, repositoryId: FIXTURE_REPOSITORY_ID });
+      },
+      afterProvisioning: ({ pool, org }) => deleteMcpServer(pool, org, doomed.id),
+    },
+  );
 });
 
 /** The pass criterion's "never anywhere", for a run that failed on its key. */

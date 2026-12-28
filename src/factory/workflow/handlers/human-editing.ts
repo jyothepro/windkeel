@@ -34,7 +34,7 @@ import { continues, ends, settleStage, type StageResult } from "./loop-exit.js";
 import { resolveRepairSession } from "../session-registry.js";
 import { clearSessionProgress, loadSessionProgress } from "./session-progress.js";
 import { pollOutcome, pollSession } from "./session-turn.js";
-import { makerRouteFor, MakerRouteError } from "../maker-route.js";
+import { makerRouteFor, MakerRouteError, noteUnavailableMcpServers } from "../maker-route.js";
 import { enforceSpendAndTimeRails } from "../../rails-gate.js";
 import { endSession, nowOf, pushIntent, workspaceGone } from "./human-editing-push.js";
 
@@ -337,6 +337,7 @@ export async function resumeAfterHandback(
     agentRunId = created.id;
     await updateAgentRun(pool, agentRunId, { startedAt: new Date() });
     await updateHumanSession(pool, session.id, { resumeAgentRunId: agentRunId });
+    await noteUnavailableMcpServers(deps, runId, agentRunId, makerRoute);
 
     const claimed = await claimPendingGuidance(pool, runId);
     try {

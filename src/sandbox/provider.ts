@@ -2,9 +2,17 @@ import type { ExecutionEnvironment } from "@windkeel/verification/exec/environme
 
 export type SandboxRole = "maker" | "verifier";
 
+export interface NetworkEndpoint {
+  domain: string;
+  path: string;
+  label: string;
+  auth?: { header: string; resolveSecret: () => Promise<string> };
+}
+
 export interface NetworkPolicy {
   mode: "allow-all" | "deny-all" | "allowlist";
   allowedDomains?: string[];
+  endpoints?: NetworkEndpoint[];
 }
 
 export type CredentialBrokerRule =

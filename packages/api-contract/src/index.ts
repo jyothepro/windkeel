@@ -61,6 +61,7 @@ export type {
   ReportedVerification,
   RepositoryGrant,
   Role,
+  McpServer,
   RunDiff,
   SplitPlan,
   RunReport,

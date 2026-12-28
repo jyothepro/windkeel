@@ -1,6 +1,6 @@
 import { toolInstalled, type ExecOptions, type ExecResult, type ExecutionEnvironment } from "@windkeel/verification/exec/environment.js";
 import { runInExecutionPhase } from "../sandbox/lifecycle.js";
-import type { CredentialBrokerRule, SandboxHandle } from "../sandbox/provider.js";
+import type { CredentialBrokerRule, NetworkEndpoint, SandboxHandle } from "../sandbox/provider.js";
 import type { WorkerUsage } from "./adapter.js";
 
 export interface Egress {
@@ -101,6 +101,7 @@ export interface DetachedLaunch {
   mkdirs?: readonly string[];
   label: string;
   adapterName: string;
+  endpoints?: NetworkEndpoint[];
 }
 
 export async function launchDetached(handle: SandboxHandle, egress: Egress, launch: DetachedLaunch): Promise<void> {
@@ -137,10 +138,14 @@ export async function launchDetached(handle: SandboxHandle, egress: Egress, laun
     "exit 0",
   ].join("\n");
 
-  const result = await runInExecutionPhase(handle, egress.domain, egress.rules, "sh", {
-    args: ["-c", launcher],
-    env,
-  });
+  const result = await runInExecutionPhase(
+    handle,
+    egress.domain,
+    egress.rules,
+    "sh",
+    { args: ["-c", launcher], env },
+    launch.endpoints?.length ? { endpoints: launch.endpoints } : {},
+  );
   if (result.error || result.status !== 0) {
     throw new Error(
       `${launch.adapterName}: could not start the ${launch.label} session: ${result.error ?? `launcher exited ${result.status}`}${result.stderr ? ` — ${result.stderr}` : ""}`,

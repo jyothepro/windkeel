@@ -156,6 +156,8 @@ export class CodexEventNormalizer {
         return eventType === "item.completed" ? this.normalizeFileChange(item) : [];
 
       case "mcp_tool_call":
+        return this.normalizeToolCall(eventType, item);
+
       case "web_search":
         return [];
 
@@ -163,6 +165,15 @@ export class CodexEventNormalizer {
         this.report("unknown_item_type", `ignored item type ${JSON.stringify(kind)}`);
         return [];
     }
+  }
+
+  private normalizeToolCall(eventType: string, item: Json): WorkerEvent[] {
+    const server = asString(item.server);
+    const tool = asString(item.tool);
+    if (!server || !tool) return [];
+    if (eventType === "item.started") return [{ type: "tool_started", server, tool }];
+    if (eventType !== "item.completed") return [];
+    return [{ type: "tool_finished", server, tool, ok: item.status === "completed" && !item.error }];
   }
 
   private normalizeCommand(eventType: string, item: Json, id: string): WorkerEvent[] {

@@ -1,7 +1,7 @@
 
 
 import type { Ecosystem } from "./dependencies.js";
-import type { NetworkPolicy } from "./provider.js";
+import type { NetworkEndpoint, NetworkPolicy } from "./provider.js";
 
 const ECOSYSTEM_HOSTS: Readonly<Record<Ecosystem, readonly string[]>> = {
   npm: [
@@ -76,9 +76,11 @@ export function installPhasePolicy(options: InstallPhaseOptions = {}): NetworkPo
 export function executionPhasePolicy(
   modelApiDomain: string,
   additionalDomains: string[] = [],
+  endpoints: NetworkEndpoint[] = [],
 ): NetworkPolicy {
   return {
     mode: "allowlist",
     allowedDomains: [...new Set([modelApiDomain, ...additionalDomains])],
+    ...(endpoints.length > 0 ? { endpoints } : {}),
   };
 }

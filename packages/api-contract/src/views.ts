@@ -458,6 +458,19 @@ export const WebhookEndpointWithSecretSchema = z.object({
 });
 export type WebhookEndpointWithSecret = z.infer<typeof WebhookEndpointWithSecretSchema>;
 
+export const McpServerSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  url: z.string(),
+  repositoryId: z.string().nullable(),
+  enabled: z.boolean(),
+  authHeader: z.string().nullable(),
+  last4: z.string().nullable(),
+  createdAt: iso,
+  updatedAt: iso,
+});
+export type McpServer = z.infer<typeof McpServerSchema>;
+
 export const ServicePrincipalSchema = z.object({
   id: z.string(),
   kind: z.literal("service"),
