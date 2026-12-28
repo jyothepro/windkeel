@@ -25,6 +25,7 @@ export interface VerificationRequest {
   criteria?: Criterion[] | undefined;
   policy?: VerificationPolicy | undefined;
   playbook?: PlaybookProvenance | undefined;
+  ownedPaths?: readonly string[] | undefined;
   models: ModelPolicy;
   toolInstalls?: SystemToolInstall[] | undefined;
   scannerAssetDir?: string | undefined;

@@ -9,7 +9,7 @@ export const BATCH_USAGE =
   "                          [--child-cap <usd>] [--wall-clock <seconds>] [--stop-on-failure-ratio <0-1>] [--json]\n" +
   "       windkeel batch create --items <items.json> --repo <repository-id> --title <title>\n" +
   "                          --description <text|@file> [same options]\n" +
-  "         (items.json: [{ \"title\": ..., \"description\": ..., \"criteria\": [...] }])\n" +
+  "         (items.json: [{ \"title\": ..., \"description\": ..., \"criteria\": [...], \"paths\": [\"src/a/\"] }])\n" +
   "       windkeel batch status <batch-id> [--watch] [--json]\n" +
   "       windkeel batch pause|resume|cancel <batch-id>\n";
 
@@ -110,7 +110,8 @@ function formatItem(i: BatchItemView): string {
   const verdict = i.finalVerdict ? `  verdict ${i.finalVerdict}` : "";
   const pr = i.pullRequestUrl ? `  ${i.pullRequestUrl}` : "";
   const run = i.runId ? `  run ${i.runId}` : "";
-  return `  #${i.ordinal}  ${i.repositoryFullName}${i.title ? `  ${i.title}` : ""}  ${state}${verdict}  ${usd(i.costUsd)}${run}${pr}`;
+  const owns = i.ownedPaths?.length ? `  owns ${i.ownedPaths.join(", ")}` : "";
+  return `  #${i.ordinal}  ${i.repositoryFullName}${i.title ? `  ${i.title}` : ""}  ${state}${verdict}  ${usd(i.costUsd)}${run}${pr}${owns}`;
 }
 
 export function formatDetail(d: BatchDetail): string {

@@ -455,6 +455,13 @@ const CASES = [
     },
   },
   {
+    name: "listFiles lists a branch's files without its directories, and a branch that is not there is a NotFoundError",
+    async run(h) {
+      assert.deepEqual(await h.client.listFiles(h.repository, "main"), { paths: ["README.md", "src/up/load.js"], truncated: false });
+      await assert.rejects(() => h.client.listFiles(h.repository, "gone"), (error) => error instanceof NotFoundError);
+    },
+  },
+  {
     name: "listPullRequestCommits on a pull request that does not exist is a NotFoundError",
     async run(h) {
       await assert.rejects(
@@ -488,6 +495,7 @@ export const CONFORMANCE_SEED = {
   name: "windkeel-fixture",
   defaultBranch: "main",
   branches: { "windkeel/issue-9-existing": "a".repeat(40) },
+  files: { main: ["README.md", "src/up/load.js"] },
   // For `getCollaboratorPermission`: who may `/windkeel approve` is GitHub's answer for these.
   collaborators: {
     "write-user": { permission: "write", roleName: "write" },

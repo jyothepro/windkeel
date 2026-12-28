@@ -135,6 +135,12 @@ test("windkeel submit --playbook <slug> reaches the API from the command line", 
     const submitted = await run(["submit", "--repo", REPO, "--title", "Bump", "--description", "Upgrade left-pad.", "--playbook", "dependency-upgrade"]);
     assert.equal(submitted.code, 0, submitted.stderr);
     assert.equal(seen.find((r) => r.method === "POST" && r.path.endsWith("/tasks")).body.playbook, "dependency-upgrade");
+    const split = await run(["submit", "--repo", REPO, "--title", "Big", "--description", "d", "--split", "propose"]);
+    assert.equal(split.code, 0, split.stderr);
+    assert.equal(seen.filter((r) => r.path.endsWith("/tasks")).at(-1).body.split, "propose");
+    const nonsense = await run(["submit", "--repo", REPO, "--title", "Big", "--description", "d", "--split", "maybe"]);
+    assert.equal(nonsense.code, 2);
+    assert.match(nonsense.stderr, /auto, propose or never/);
     const listed = await run(["playbook", "list"]);
     assert.equal(listed.code, 0, listed.stderr);
     assert.match(listed.stdout, /dependency-upgrade/);

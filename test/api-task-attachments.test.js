@@ -54,7 +54,7 @@ async function withApi(fn, overrides = {}) {
 const taskCount = async (pool) => (await pool.query("select count(*)::int as n from engineering_task")).rows[0].n;
 
 test("uploaded files are claimed by the task in the order given, listed on it and served back", { skip }, async () => {
-  await withApi(async ({ storage, call, upload, createTask }) => {
+  await withApi(async ({ pool, storage, call, upload, createTask }) => {
     const log = await upload("C:\\tmp\\ser\u0007ver \u00e9.log", Buffer.from("<script>alert(1)</script>"));
     assert.equal(log.status, 201);
     assert.equal(log.body.attachment.name, "server \u00e9.log", "no path, no control characters");
@@ -66,6 +66,12 @@ test("uploaded files are claimed by the task in the order given, listed on it an
     const created = await createTask([image.body.attachment.id, log.body.attachment.id]);
     assert.equal(created.status, 202);
     const { taskId } = created.body;
+    const { rows: modes } = await pool.query("select split_mode from engineering_task where id = $1", [taskId]);
+    assert.equal(modes[0].split_mode, "never", "sub-tasks would not get the files");
+    const asked = await call("POST", "/v1/tasks", {
+      body: { repositoryId: REPO_ID, title: "t", description: "d", attachments: [image.body.attachment.id], split: "propose" },
+    });
+    assert.equal(asked.status, 400);
     const task = await call("GET", `/v1/tasks/${taskId}`);
     assert.deepEqual(task.body.attachments.map((a) => a.id), [image.body.attachment.id, log.body.attachment.id]);
 

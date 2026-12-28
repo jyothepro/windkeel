@@ -203,6 +203,11 @@ export class GitHubApiError extends GitHubError {
   }
 }
 
+export interface RepositoryListing {
+  readonly paths: string[];
+  readonly truncated: boolean;
+}
+
 export interface GitHubClient {
   readonly name: string;
 
@@ -233,6 +238,8 @@ export interface GitHubClient {
   getPullRequest(repository: RepositoryRef, pullNumber: number): Promise<PullRequest>;
 
   getBranchHead(repository: RepositoryRef, branch: string): Promise<string | null>;
+
+  listFiles(repository: RepositoryRef, ref: string): Promise<RepositoryListing>;
 
   listPullRequests(input: ListPullRequestsInput): Promise<PullRequest[]>;
 

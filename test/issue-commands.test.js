@@ -205,6 +205,20 @@ test("/windkeel approve signals the run and acknowledges on the issue", { skip }
   });
 });
 
+test("approving a proposed split says the sub-tasks start; too late says the task will run whole", { skip }, async () => {
+  await withSchema(async (pool) => {
+    const { repository, task, run } = await seed(pool, { status: "WAITING_FOR_APPROVAL" });
+    await pool.query("update engineering_task set split_plan = $2 where id = $1", [task.id, JSON.stringify({ state: "proposed", runId: run.id, slices: [] })]);
+    const { deps, github } = makeDeps(pool);
+    await (await applyIssueCommand(deps, input(repository, { command: "approve" }))).afterCommit();
+    await updateEngineeringRun(pool, run.id, { status: "CANCELLED", stopReason: "approval_expired" });
+    await (await applyIssueCommand(deps, input(repository, { command: "approve" }))).afterCommit();
+    const [first, second] = github.commentsOn({ owner: OWNER, name: NAME }, 7).map((c) => c.body);
+    assert.match(first, /will start the sub-tasks above/);
+    assert.match(second, /the proposed split above went unapproved[\s\S]*run the task whole/);
+  });
+});
+
 test("/windkeel cancel latches the cancellation and posts the terminal note", { skip }, async () => {
   await withSchema(async (pool) => {
     const { repository, run } = await seed(pool, { status: "IMPLEMENTING" });

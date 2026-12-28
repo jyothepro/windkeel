@@ -164,6 +164,7 @@ async function withVerify(fn, options = {}) {
       riskLevel: options.riskLevel ?? "low",
       priority: null,
       status: "OPEN",
+      ...(options.ownedPaths ? { ownedPaths: options.ownedPaths } : {}),
     });
     const run = await insertEngineeringRun(pool, {
       taskId: task.id,
@@ -438,6 +439,23 @@ test(
     );
   },
 );
+
+test("a task's owned paths reach the verifier: a change outside them goes to repair, inside passes (ADR-0046)", { skip }, async () => {
+  for (const [ownedPaths, end, verdict] of [
+    [["src/"], "VERIFYING->REPAIRING", "fail"],
+    [["index.js"], "VERIFYING->PR_CREATING", "pass"],
+  ]) {
+    await withVerify(
+      async ({ pool, provider, runId }) => {
+        await provider.startRun(runId);
+        await provider.drain();
+        assert.equal((await transitions(pool, runId)).at(-1), end);
+        assert.equal((await listVerificationRuns(pool, runId))[0].verdict, verdict);
+      },
+      { ownedPaths },
+    );
+  }
+});
 
 test("both workspaces are destroyed on the pass path", { skip }, async () => {
   await withVerify(async ({ pool, provider, runId, registry }) => {

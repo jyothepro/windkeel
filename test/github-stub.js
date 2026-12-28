@@ -68,6 +68,7 @@ function classify(method, path, search) {
   if (/\/pulls\/\d+\/commits$/.test(path)) return "listPullRequestCommits";
   if (/\/pulls\/\d+$/.test(path)) return "getPullRequest";
   if (/\/git\/ref\/heads\/.+$/.test(path)) return "getBranchHead";
+  if (/\/git\/trees\/[^/]+$/.test(path)) return "listFiles";
   if (/^\/repos\/[^/]+\/[^/]+$/.test(path)) return "getRepository";
   return `unrouted:${method} ${path}${search}`;
 }
@@ -100,6 +101,7 @@ export function createGitHubStub(seed = {}, { now = () => Date.now() } = {}) {
       pulls: new Map(),
       checkRuns: new Map(),
       branches: new Map(Object.entries(repo.branches ?? {})),
+      files: new Map(Object.entries(repo.files ?? {})),
       collaborators: new Map(
         Object.entries(repo.collaborators ?? {}).map(([login, value]) => [login.toLowerCase(), value]),
       ),
@@ -308,6 +310,17 @@ export function createGitHubStub(seed = {}, { now = () => Date.now() } = {}) {
       if (!sha) return json({ message: "Not Found" }, { status: 404 });
       // GitHub's wire shape for a single ref.
       return json({ ref: `refs/heads/${branch}`, object: { sha, type: "commit" } });
+    }
+
+    if (operation === "listFiles") {
+      const files = repo.files.get(decodeURIComponent(path.split("/git/trees/")[1]));
+      if (!files || !parsed.searchParams.has("recursive")) return json({ message: "Not Found" }, { status: 404 });
+      // GitHub lists directories as `tree` entries beside the files in them.
+      const dirs = [...new Set(files.filter((f) => f.includes("/")).map((f) => f.slice(0, f.lastIndexOf("/"))))];
+      return json({
+        tree: [...dirs.map((d) => ({ path: d, type: "tree" })), ...files.map((f) => ({ path: f, type: "blob" }))],
+        truncated: false,
+      });
     }
 
     if (operation === "getPullRequest") {

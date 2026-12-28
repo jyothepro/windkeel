@@ -25,6 +25,7 @@ import {
   RateLimitedError,
   RefusedOperationError,
   type Repository,
+  type RepositoryListing,
   type RepositoryRef,
   type UpdateCheckRunInput,
   assertSameRepositoryHead,
@@ -323,6 +324,21 @@ export class RestGitHubClient implements GitHubClient {
       if (error instanceof NotFoundError) return null;
       throw error;
     }
+  }
+
+  async listFiles(repository: RepositoryRef, ref: string): Promise<RepositoryListing> {
+    const response = await this.request({
+      method: "GET",
+      path: `/repos/${repositoryPath(repository)}/git/trees/${encodeURIComponent(ref)}?recursive=1`,
+      resource: `${repositoryPath(repository)}@${ref} files`,
+      auth: { repository },
+      permission: "contents",
+    });
+    const body = response.body as { tree?: Array<{ path?: unknown; type?: unknown }>; truncated?: unknown } | null;
+    const paths = (body?.tree ?? []).flatMap((entry) =>
+      typeof entry.path === "string" && entry.type !== "tree" ? [entry.path] : [],
+    );
+    return { paths, truncated: body?.truncated === true };
   }
 
   async listPullRequests(input: ListPullRequestsInput): Promise<PullRequest[]> {

@@ -259,6 +259,7 @@ export const BatchItemSchema = z.object({
   state: z.enum(["pending", "dispatched", "skipped"]),
   skipReason: z.string().nullable(),
   title: z.string().nullable(),
+  ownedPaths: z.array(z.string()).nullable().optional(),
   runId: z.string().nullable(),
   runStatus: z.string().nullable(),
   finalVerdict: z.string().nullable(),

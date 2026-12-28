@@ -66,6 +66,16 @@ export async function createTask(
       );
     }
   }
+  const split = field(body, "split") ?? "auto";
+  if (split !== "auto" && split !== "propose" && split !== "never") {
+    return badRequest("split must be auto, propose or never", "invalid_field");
+  }
+  if (split === "propose" && mode === "pair") {
+    return badRequest("a pair session works on one task; split cannot be propose with mode pair", "invalid_field");
+  }
+  if (split === "propose" && attachmentIds.length) {
+    return badRequest("sub-tasks cannot see a task's attachments; split cannot be propose with attachments", "invalid_field");
+  }
   const pair = async (db: Pool | import("pg").PoolClient, taskId: string): Promise<void> => {
     if (mode !== "pair") return;
     const { setTaskSessionMode } = await import("@windkeel/factory/tenancy");
@@ -107,6 +117,7 @@ export async function createTask(
     rails,
 
     createdByPrincipalId: scope.principalId,
+    splitMode: mode === "pair" || attachmentIds.length ? "never" : split,
     ...(modelOverride ? { modelOverride } : {}),
     ...(chosenPlaybook ? { playbook: snapshotPlaybook(chosenPlaybook) } : {}),
     ...(attachmentIds.length ? { attachmentIds } : {}),

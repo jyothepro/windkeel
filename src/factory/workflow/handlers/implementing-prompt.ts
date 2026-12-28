@@ -15,6 +15,7 @@ export function buildMakerPrompt(
     description: string;
     acceptanceCriteria: Array<{ id: string; text: string }>;
     playbook?: PlaybookSnapshot | null;
+    ownedPaths?: string[] | null;
   },
 
   knowledge?: string,
@@ -41,6 +42,7 @@ export function buildMakerPrompt(
     ...attachmentSection(attachments),
     ...(knowledge ? [knowledge, ""] : []),
     ...playbook,
+    ...(task.ownedPaths ? ownedPathsSection(task.ownedPaths) : []),
     "## Acceptance criteria",
     criteria,
     "",
@@ -56,6 +58,16 @@ function attachmentSection(attachments: readonly SandboxAttachment[]): string[] 
     "The person who filed this task attached these files. Open each one before you start; view images with your image viewing tool.",
     ...attachments.map((a) => `- \`${a.path}\` (${JSON.stringify(a.name)}, ${a.mediaType}, ${a.bytes} bytes)`),
     "They are outside the checkout. Copy one into the repository only if the task asks for the file itself to be added.",
+    "",
+  ];
+}
+
+function ownedPathsSection(paths: string[]): string[] {
+  return [
+    "## Paths you own",
+    "This is one sub-task of a larger change. Other agents are changing the rest of the repository at the same time, so create, change, move and delete files only here:",
+    ...paths.map((p) => `- \`${p}\`${p.endsWith("/") ? " and everything under it" : ""}`),
+    "Verification fails the change if any other file differs from the base revision, including lockfiles and generated files. If the work cannot be done inside these paths, stop and say so instead of editing outside them.",
     "",
   ];
 }

@@ -4,6 +4,7 @@ export {
   getEngineeringTask,
   getEngineeringTaskBySource,
   insertEngineeringTask,
+  lockEngineeringTask,
   resolveTaskOrganizationId,
   updateEngineeringTask,
 } from "./stores/task-store.js";

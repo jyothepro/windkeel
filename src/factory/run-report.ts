@@ -24,6 +24,7 @@ import { selectRunCostTotals, selectRunModelCostBySource } from "./stores/cost-s
 import { selectWorkspaceEnvironmentRows } from "./stores/workspace-store.js";
 import { listRunKnowledge } from "./knowledge.js";
 import { describePlaybookVerifier, effectiveCriteria } from "./playbooks.js";
+import { reportSplit, splitLines, type ReportedSplit } from "./run-report-split.js";
 import { TERMINAL_STATES } from "./run-state-machine.js";
 import { evidenceItemsOf, stageResults, type StageResultRecord } from "./stage-results.js";
 
@@ -146,6 +147,9 @@ export interface RunReport {
   environments?: ReportedEnvironment[];
 
   knowledge: ReportedKnowledge[];
+
+  split: ReportedSplit | null;
+  ownedPaths: string[] | null;
 }
 
 export interface ReportedEnvironment {
@@ -184,6 +188,8 @@ const STOP_REASON_TEXT: Record<StopReason, string> = {
   model_policy:
     "the run's models could not be used — a credential was revoked or invalid, or the checker " +
     "was not independent of the maker — so nothing was provisioned",
+  split:
+    "the task was split into sub-tasks; the work goes on in their own runs, and this one did none",
   org_budget:
     "the organization's monthly budget was spent, so no further maker turn was started — any " +
     "candidate already produced was verified first, and nothing went out unverified",
@@ -306,6 +312,8 @@ export async function assembleRunReport(pool: Pool, engineeringRunId: string): P
       provenance: entry.provenance,
       chars: entry.chars,
     })),
+    split: reportSplit(task, engineeringRunId),
+    ownedPaths: task.ownedPaths,
   };
 }
 
@@ -555,6 +563,7 @@ export function renderRunReport(report: RunReport): string {
   lines.push(...pendingSignalLines(report, row));
   lines.push(...environmentLines(report, row));
   lines.push(...knowledgeLines(report, row));
+  lines.push(...splitLines(report, row));
   if (report.playbook) lines.push(row("Playbook", playbookLine(report.playbook)));
   if (report.stopReason) {
     lines.push(row("Stopped because", `${report.stopReason} — ${report.stopReasonText}`));

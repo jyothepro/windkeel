@@ -17,6 +17,7 @@ export {
   insertBatch,
   listBatches,
 } from "../batches/store.js";
+export { approveSplit } from "../batches/split.js";
 export {
   batchMaxItems,
   normaliseBatchInput,

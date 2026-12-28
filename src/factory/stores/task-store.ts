@@ -3,6 +3,7 @@ import type { Criterion } from "@windkeel/verification/evidence/format.js";
 import type { RiskLevel } from "../rails.js";
 import type { TaskModelOverride } from "../model-policy.js";
 import type { PlaybookSnapshot } from "../playbooks.js";
+import type { SplitMode, SplitPlan } from "../task-split.js";
 import type { Queryable } from "../db/transaction.js";
 
 export type TaskStatus =
@@ -40,6 +41,11 @@ export interface EngineeringTask {
   modelOverride: TaskModelOverride | null;
 
   playbook: PlaybookSnapshot | null;
+
+  splitMode: SplitMode;
+  splitPlan: SplitPlan | null;
+
+  ownedPaths: string[] | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -60,9 +66,12 @@ export type NewEngineeringTask = Omit<
   | "sourceContext"
   | "modelOverride"
   | "playbook"
+  | "splitMode"
+  | "splitPlan"
+  | "ownedPaths"
 > &
   Partial<
-    Pick<EngineeringTask, "criteriaProvenance" | "organizationId" | "createdByPrincipalId" | "modelOverride" | "playbook">
+    Pick<EngineeringTask, "criteriaProvenance" | "organizationId" | "createdByPrincipalId" | "modelOverride" | "playbook" | "splitMode" | "ownedPaths">
   >;
 
 function rowToTask(row: Record<string, unknown>): EngineeringTask {
@@ -86,6 +95,9 @@ function rowToTask(row: Record<string, unknown>): EngineeringTask {
     sourceContext: (row.source_context as Record<string, unknown> | null | undefined) ?? {},
     modelOverride: (row.model_override as TaskModelOverride | null | undefined) ?? null,
     playbook: (row.playbook as PlaybookSnapshot | null | undefined) ?? null,
+    splitMode: (row.split_mode as SplitMode | null | undefined) ?? "auto",
+    splitPlan: (row.split_plan as SplitPlan | null | undefined) ?? null,
+    ownedPaths: (row.owned_paths as string[] | null | undefined) ?? null,
     createdAt: row.created_at as Date,
     updatedAt: row.updated_at as Date,
   };
@@ -96,13 +108,17 @@ export async function insertEngineeringTask(
   task: NewEngineeringTask,
 ): Promise<EngineeringTask> {
 
-  const playbook = task.playbook ? JSON.stringify(task.playbook) : null;
+  const optional: Array<[column: string, value: string, type: "jsonb" | "text"]> = [
+    ...(task.playbook ? [["playbook", JSON.stringify(task.playbook), "jsonb"] as [string, string, "jsonb"]] : []),
+    ...(task.ownedPaths ? [["owned_paths", JSON.stringify(task.ownedPaths), "jsonb"] as [string, string, "jsonb"]] : []),
+    ...(task.splitMode ? [["split_mode", task.splitMode, "text"] as [string, string, "text"]] : []),
+  ];
   const { rows } = await db.query(
     `insert into engineering_task
        (repository_id, source_type, source_reference, title, description,
         acceptance_criteria, risk_level, priority, status, criteria_provenance, organization_id,
-        created_by_principal_id, model_override${playbook ? ", playbook" : ""})
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${TASK_ORGANIZATION}, $12, $13::jsonb${playbook ? ", $14::jsonb" : ""})
+        created_by_principal_id, model_override${optional.map(([column]) => `, ${column}`).join("")})
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, ${TASK_ORGANIZATION}, $12, $13::jsonb${optional.map(([, , type], i) => `, $${14 + i}::${type}`).join("")})
      returning *`,
     [
       task.repositoryId,
@@ -118,7 +134,7 @@ export async function insertEngineeringTask(
       task.organizationId ?? null,
       task.createdByPrincipalId ?? null,
       task.modelOverride ? JSON.stringify(task.modelOverride) : null,
-      ...(playbook ? [playbook] : []),
+      ...optional.map(([, value]) => value),
     ],
   );
   return rowToTask(rows[0]);
@@ -150,6 +166,10 @@ export async function getEngineeringTask(db: Queryable, id: string): Promise<Eng
   return rows[0] ? rowToTask(rows[0]) : null;
 }
 
+export async function lockEngineeringTask(db: Queryable, id: string): Promise<void> {
+  await db.query("select id from engineering_task where id = $1 for update", [id]);
+}
+
 export async function getEngineeringTaskBySource(
   db: Queryable,
   repositoryId: string,
@@ -174,6 +194,7 @@ export interface EngineeringTaskPatch {
   criteriaGeneratedBy?: string | null;
   criteriaApprovedAt?: Date | null;
   criteriaApprovedBy?: string | null;
+  splitPlan?: SplitPlan | null;
 }
 
 const TASK_PATCH_COLUMNS: Record<keyof EngineeringTaskPatch, string> = {
@@ -186,6 +207,7 @@ const TASK_PATCH_COLUMNS: Record<keyof EngineeringTaskPatch, string> = {
   criteriaGeneratedBy: "criteria_generated_by",
   criteriaApprovedAt: "criteria_approved_at",
   criteriaApprovedBy: "criteria_approved_by",
+  splitPlan: "split_plan",
 };
 
 export async function updateEngineeringTask(
@@ -201,7 +223,7 @@ export async function updateEngineeringTask(
   }
   const setClauses = entries.map(([key], i) => `${TASK_PATCH_COLUMNS[key]} = $${i + 2}`);
   const values = entries.map(([key, value]) =>
-    key === "acceptanceCriteria" ? JSON.stringify(value) : value,
+    key === "acceptanceCriteria" || (key === "splitPlan" && value !== null) ? JSON.stringify(value) : value,
   );
   const { rows } = await db.query(
     `update engineering_task set ${setClauses.join(", ")}, updated_at = now()

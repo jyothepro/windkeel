@@ -201,6 +201,8 @@ async function verify(deps: StageDeps, context: StageContext): Promise<StageResu
 
       ...(task.playbook ? { playbook: playbookProvenance(task.playbook)! } : {}),
 
+      ...(task.ownedPaths ? { ownedPaths: task.ownedPaths } : {}),
+
       ...(provisioned.tools?.length ? { toolInstalls: provisioned.tools } : {}),
 
       ...(provisioned.scannerAssetDir ? { scannerAssetDir: provisioned.scannerAssetDir } : {}),

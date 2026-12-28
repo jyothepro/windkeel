@@ -11,13 +11,62 @@ a verdict of its own; review and merge each pull request on its own, as always.
 
 | Kind | What you give | What each child is |
 |---|---|---|
-| `fanout` | one `repositoryId` and `items: [{ title, description, criteria? }]` | one sub-task of the change, on that repository |
+| `fanout` | one `repositoryId` and `items: [{ title, description, criteria?, paths? }]` | one sub-task of the change, on that repository |
 | `multi_repo` | `repositories: [id, …]` and the batch's `title`, `description`, `criteria` | the same change on one repository (a migration) |
 
 Criteria (the batch's, plus an item's own) are written into each child's description as an
 `## Acceptance criteria` checklist, so the task records them exactly as the API and the GitHub
 label do: extracted from the text, with `explicit` provenance (ADR-0012 §1). Nothing is ever
 passed pre-approved. A child with no criteria takes the usual generate-then-approve route.
+
+## Items that own paths
+
+A fanout item may list `paths`, the only files its change may touch
+([ADR-0046](adr/0046-a-sub-task-owns-paths-and-the-verifier-holds-it-to-them.md)). A path ending in
+`/` is a directory and everything under it; any other is one exact file. Paths are relative to the
+repository, without wildcards (a trailing `/**` is read as the directory). No path may belong to two
+items: `422 overlapping_paths`.
+
+The maker is told its paths, and the verifier compares every changed file with them, straight from
+git: a file created, changed, moved or deleted outside the list is a blocking finding, and the
+repair is told to put it back. So include tests, docs, lockfiles and generated files the change will
+touch. An item without `paths` is not held to any.
+
+```json
+[
+  { "title": "Port the importer", "description": "…", "paths": ["src/importer/", "test/importer.test.js"] },
+  { "title": "Port the exporter", "description": "…", "paths": ["src/exporter/", "test/exporter.test.js"] }
+]
+```
+
+## Splits the planner proposes
+
+A big task can become a fanout batch by itself
+([ADR-0047](adr/0047-a-model-may-propose-splitting-a-task-and-a-person-starts-the-split.md)). At
+intake, a task from GitHub, the API, Slack, Linear or Jira with six or more acceptance criteria, or
+a description of 4,000 characters or more, is shown to the planner once, with the list of files on
+the default branch. If it finds two to eight parts that can each be built, checked and merged alone,
+the run waits at `WAITING_FOR_APPROVAL` and the issue, Slack, Linear or Jira thread asks for
+approval. The issue comment and the run's **Sub-tasks** tab show every sub-task's paths, criteria and
+spend cap.
+
+- **Approve** (`/windkeel approve`, `windkeel approve <run-id>` or the console) starts one batch.
+  The first run ends `CANCELLED` with the stop reason `split`: it did no work of its own.
+- **Cancel**, or letting the approval expire, creates nothing. A new run of the task takes it whole.
+- If the planner says no, answers badly or cannot be reached, the task runs whole.
+
+Each sub-task may spend at most one run's cap, and all of them together at most $100, or one run's
+cap if that is higher. The author's criteria are used word for word. If the task stated none, the
+planner writes them and approving the split approves them.
+
+`split` on `POST /v1/tasks` (`windkeel submit --split`, the console's new-task form) is `auto`,
+`propose` (ask the planner whatever the size) or `never`. `WINDKEEL_TASK_SPLIT=false` turns planning
+off for the deployment.
+
+A task with [attachments](adr/0045-task-attachments-are-part-of-the-request-and-reach-only-the-maker.md)
+is never split, because its sub-tasks would not get the files. A follow-up run that fixes a pull
+request ([ADR-0043](adr/0043-a-follow-up-run-fixes-review-feedback-on-the-same-pull-request.md)) is
+never split either.
 
 ## How children start
 
@@ -124,12 +173,12 @@ counts, succeeded/failed/active/pending/skipped, and `totalCostUsd` = the SUM of
 |---|---|---|
 | `WINDKEEL_BATCH_MAX_ITEMS` | `200` | Most items in one batch (`422 too_many_items` above it). Read by the API |
 | `WINDKEEL_DEFAULT_ORG_MAX_CONCURRENT_RUNS` | `10` | An organization's run ceiling when `organization.max_concurrent_runs` is null. Read wherever the dispatcher runs (API, flow function, cron) |
+| `WINDKEEL_TASK_SPLIT` | `true` | Whether big tasks are shown to the split planner. Read where the workflow runs |
 
-Both are optional. Set an organization's own ceiling with
+All are optional. Set an organization's own ceiling with
 `update organization set max_concurrent_runs = <n> where id = '<org>'` (no API yet).
 
 ## Not in v1
 
-Model-proposed fanout splits behind an approval (#391 sub-task D); batches from Slack, Linear or
-Jira; children that depend on each other's diffs; a batch label on pull requests; billing
+Batches written by hand from Slack, Linear or Jira; children that depend on each other's diffs; a batch label on pull requests; billing
 roll-ups; environment snapshots for faster fan-out.

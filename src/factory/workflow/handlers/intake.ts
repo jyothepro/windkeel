@@ -1,13 +1,30 @@
 import { defaultHarnessId, registryOf, UNVERSIONED } from "../../../worker/registry.js";
 import type { Criterion } from "@windkeel/verification/evidence/format.js";
+import { dispatchOrganization } from "../../../batches/dispatch.js";
+import { approveSplit } from "../../../batches/split.js";
+import { BatchError } from "../../../batches/store.js";
 import {
   approvalExpiredComment,
   decideCriteria,
+  formatDeadline,
+  hours,
   type GateDecision,
   type SourceIssue,
 } from "../../criteria-gate.js";
 import { GITHUB_ISSUE_SOURCE } from "../../issue-intake.js";
-import { DEFAULT_APPROVAL_DEADLINE_SECONDS } from "../../rails.js";
+import { defaultLog, describeError } from "../../log.js";
+import { approvalDeadlineAt, DEFAULT_APPROVAL_DEADLINE_SECONDS } from "../../rails.js";
+import {
+  decideSplit,
+  shouldConsiderSplit,
+  splitApprovalComment,
+  splitApprovedComment,
+  splitCaps,
+  splitExpiredComment,
+  splitProposalOf,
+  type SplitDecision,
+  type SplitProposal,
+} from "../../task-split.js";
 import { enforceApprovalDeadline, enforceSpendAndTimeRails } from "../../rails-gate.js";
 import {
   type EngineeringTask,
@@ -97,6 +114,9 @@ function createCriteriaGateHandler(deps: StageDeps): StageHandler {
     async handle(context: StageContext): Promise<StageOutcome> {
       const task = await taskOf(deps, context.engineeringRunId);
 
+      const split = await proposeSplit(deps, context.engineeringRunId, task);
+      if (split) return split;
+
       const persisted = persistedCriteriaOutcome(task);
       if (persisted) return persisted;
 
@@ -162,6 +182,9 @@ function createApprovalGateHandler(deps: StageDeps): StageHandler {
     state: "WAITING_FOR_APPROVAL",
     name: "intake:approval",
     async handle(context: StageContext): Promise<StageOutcome> {
+      const waiting = splitProposalOf(await taskOf(deps, context.engineeringRunId), context.engineeringRunId);
+      if (waiting?.state === "approved") return splitOutcome(waiting);
+
       const rails = await enforceSpendAndTimeRails(deps.pool, context.engineeringRunId);
       if (rails.stopped) {
         return { kind: "settled", observed: context.state, note: `rails: ${rails.reason}` };
@@ -177,7 +200,11 @@ function createApprovalGateHandler(deps: StageDeps): StageHandler {
         deadlineSeconds,
       );
       if (gate.stopped) {
-        await comment(deps, await taskOf(deps, context.engineeringRunId), approvalExpiredComment(deadlineSeconds));
+        await comment(
+          deps,
+          await taskOf(deps, context.engineeringRunId),
+          waiting ? splitExpiredComment(hours(deadlineSeconds)) : approvalExpiredComment(deadlineSeconds),
+        );
         return { kind: "settled", observed: context.state, note: `gate: ${gate.reason}` };
       }
 
@@ -190,13 +217,13 @@ function createApprovalGateHandler(deps: StageDeps): StageHandler {
         await comment(
           deps,
           task,
-          `**Run cancelled.** ${denial.signal.actor} declined the generated acceptance criteria` +
+          `**Run cancelled.** ${denial.signal.actor} declined the ${waiting ? "proposed split" : "generated acceptance criteria"}` +
             `${denial.signal.reason ? `: ${denial.signal.reason}` : "."}`,
         );
         return {
           kind: "transition",
           to: "CANCELLED",
-          reason: `criteria declined by ${denial.signal.actor}`,
+          reason: `${waiting ? "split" : "criteria"} declined by ${denial.signal.actor}`,
         };
       }
 
@@ -205,6 +232,9 @@ function createApprovalGateHandler(deps: StageDeps): StageHandler {
       }
 
       const task = await taskOf(deps, context.engineeringRunId);
+      if (waiting) {
+        return startSplit(deps, context.engineeringRunId, task, { at: approval.receivedAt, by: approval.signal.actor });
+      }
       await updateEngineeringTask(deps.pool, task.id, {
         criteriaApprovedAt: approval.receivedAt,
         criteriaApprovedBy: approval.signal.actor,
@@ -225,6 +255,119 @@ export function createIntakeHandlers(deps: StageDeps): StageHandler[] {
     createCriteriaGateHandler(deps),
     createApprovalGateHandler(deps),
   ];
+}
+
+async function proposeSplit(
+  deps: StageDeps,
+  engineeringRunId: string,
+  task: EngineeringTask,
+): Promise<StageOutcome | null> {
+  const earlier = splitProposalOf(task, engineeringRunId);
+  if (earlier) return splitOutcome(earlier);
+  if (!shouldConsiderSplit(task, deps.config.taskSplit !== false)) return null;
+  const run = await getEngineeringRun(deps.pool, engineeringRunId);
+  if (run?.followUp) return null;
+
+  let decision: SplitDecision;
+  try {
+    const repository = await getRepository(deps.pool, task.repositoryId);
+    if (!deps.github || !repository) throw new Error("the repository's files could not be listed");
+    const listing = await deps.github.listFiles(
+      { owner: repository.owner, name: repository.name },
+      repository.defaultBranch,
+    );
+    decision = await withCheckerModels(deps, engineeringRunId, async (models, info) => {
+      const decided = await decideSplit(task, listing, models);
+      await recordCriteriaCost(deps, engineeringRunId, decided.usage, info);
+      return decided;
+    });
+  } catch (error) {
+    decision = { kind: "not_split", reason: `no split could be planned: ${error instanceof Error ? error.message : String(error)}` };
+  }
+  if (decision.kind === "not_split") {
+    await updateEngineeringTask(deps.pool, task.id, {
+      splitPlan: { state: "not_split", runId: engineeringRunId, reason: decision.reason.slice(0, 500) },
+    });
+    return null;
+  }
+
+  const caps = splitCaps(run?.spendCapUsd ?? null, decision.slices.length);
+  const plan: SplitProposal = {
+    state: "proposed",
+    runId: engineeringRunId,
+    reason: decision.reason,
+    generatedBy: decision.generatedBy,
+    criteriaWrittenByModel: decision.criteriaWrittenByModel,
+    slices: decision.slices,
+    totalSpendCapUsd: caps.total,
+    sliceSpendCapUsd: caps.slice,
+  };
+  await updateEngineeringTask(deps.pool, task.id, { splitPlan: plan });
+  const seconds = deps.config.approvalDeadlineSeconds ?? DEFAULT_APPROVAL_DEADLINE_SECONDS;
+  await comment(
+    deps,
+    task,
+    splitApprovalComment(
+      plan,
+      `**Approve by ${formatDeadline(approvalDeadlineAt(new Date(), seconds))}** — ${hours(seconds)} from now. ` +
+        "After that the run is cancelled. Nothing is spent while it waits.",
+    ),
+  );
+  return splitOutcome(plan);
+}
+
+function splitOutcome(plan: SplitProposal): StageOutcome {
+  if (plan.state === "approved") {
+    return {
+      kind: "transition",
+      to: "CANCELLED",
+      reason: `split into ${plan.slices.length} sub-tasks (batch ${plan.batchId}), approved by ${plan.approvedBy}`,
+      stopReason: "split",
+    };
+  }
+  return {
+    kind: "transition",
+    to: "WAITING_FOR_APPROVAL",
+    reason:
+      `${plan.generatedBy} proposes splitting the task into ${plan.slices.length} sub-tasks; ` +
+      "nothing is provisioned until a human approves (ADR-0047)",
+  };
+}
+
+async function startSplit(
+  deps: StageDeps,
+  engineeringRunId: string,
+  task: EngineeringTask,
+  approval: { at: Date; by: string },
+): Promise<StageOutcome> {
+  const number = issueNumberOf(task);
+  let plan: SplitProposal;
+  try {
+    plan = await approveSplit(
+      deps.pool,
+      engineeringRunId,
+      approval,
+      number === null ? null : await issueUrlOf(deps, task, number),
+    );
+  } catch (error) {
+    if (!(error instanceof BatchError)) throw error;
+    return {
+      kind: "transition",
+      to: "FAILED",
+      reason: `the approved split could not be started: ${error.message}`,
+      stopReason: "error",
+    };
+  }
+  const { startRun } = deps;
+  if (startRun) {
+    await dispatchOrganization(deps.pool, task.organizationId, { startRun }).catch((error: unknown) =>
+      defaultLog("dispatch after an approved split failed", { engineeringRunId, batchId: plan.batchId, ...describeError(error) }),
+    );
+  }
+  await comment(deps, task, splitApprovedComment(plan, approval.by)).catch((error: unknown) =>
+    defaultLog("the approved split was not announced", { engineeringRunId, ...describeError(error) }),
+  );
+  return splitOutcome(plan);
 }
 
 async function freezeRunModels(

@@ -1,6 +1,7 @@
 
 
 import type { EngineeringRun } from "../factory/repositories.js";
+import { splitNotice } from "../factory/task-split.js";
 import { getRepository, pullRequestUrl } from "../factory/repository-entity.js";
 import { resolveConnection } from "../integrations/connections.js";
 import { createSlackClient, SlackApiError, type Fetch } from "../integrations/slack.js";
@@ -36,7 +37,7 @@ import {
 } from "./slack-common.js";
 
 export function slackOutcomeMessage(
-  task: Pick<NotifiedTask, "title">,
+  task: Pick<NotifiedTask, "title"> & Partial<Pick<NotifiedTask, "splitPlan">>,
   run: Pick<EngineeringRun, "id" | "prNumber">,
   outcome: Pick<RunOutcome, "kind" | "state" | "reason" | "verdict">,
   facts: { consoleUrl: string | undefined; pullRequestUrl: string | null },
@@ -50,8 +51,13 @@ export function slackOutcomeMessage(
   const pullRequest = facts.pullRequestUrl ? `<${facts.pullRequestUrl}|draft PR #${run.prNumber}>` : null;
 
   const verdict = outcome.verdict !== undefined ? escapeSlack(verdictLine(outcome.verdict)) : null;
+  const split = splitNotice(task, run.id, outcome.state);
+  if (split && outcome.state === "CANCELLED") return `${title}: ${split} · ${link}`;
   switch (outcome.state) {
     case "WAITING_FOR_APPROVAL":
+      if (split) {
+        return `${title}: ${split}. Approve with \`windkeel approve ${run.id}\`${facts.consoleUrl ? ` or in the console: ${link}` : ""}.`;
+      }
       return (
         `${title} needs its acceptance criteria approved before work starts. ` +
         `Approve with \`windkeel approve ${run.id}\`${facts.consoleUrl ? ` or in the console: ${link}` : ""}.`

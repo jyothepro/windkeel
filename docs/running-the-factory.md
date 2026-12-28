@@ -554,6 +554,9 @@ flow loop re-checked it on a parked run every five minutes, and the result was a
 whose reason named a clock it had not used. If you find an old run in that state, that is what
 happened to it.
 
+A big task waits at the same gate with a proposed split into sub-tasks instead
+([batches.md](batches.md#splits-the-planner-proposes), ADR-0047). `WINDKEEL_TASK_SPLIT=false` turns that off.
+
 Set `WINDKEEL_APPROVAL_DEADLINE_SECONDS` to change the window. Do not set it above about five days:
 a parked run is kept alive by a durable execution with a finite tick budget (6.94 days), past
 which the run stops existing and a later approval is recorded but never acted on — see [#261].

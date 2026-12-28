@@ -173,6 +173,18 @@ export async function dispatchOrganization(
               title: childTitle(batch, item),
               description: childDescription(batch, item),
               riskLevel: batch.template.riskLevel,
+              splitMode: "never",
+              ...(item.spec.ownedPaths ? { ownedPaths: item.spec.ownedPaths } : {}),
+              ...(batch.template.modelOverride ? { modelOverride: batch.template.modelOverride } : {}),
+              ...(batch.template.playbook ? { playbook: batch.template.playbook } : {}),
+              ...(batch.template.approvedCriteria
+                ? {
+                    approvedCriteria: {
+                      ...batch.template.approvedCriteria,
+                      approvedAt: new Date(batch.template.approvedCriteria.approvedAt),
+                    },
+                  }
+                : {}),
 
               createdByPrincipalId: batch.createdByPrincipalId,
               rails: {

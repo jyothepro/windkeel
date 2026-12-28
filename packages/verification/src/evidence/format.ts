@@ -98,6 +98,7 @@ export interface Manifest {
   hashes_ref: string;
   evidence_dir: string;
   playbook?: ManifestPlaybook;
+  owned_paths?: string[];
 }
 
 export interface ManifestPlaybook {

@@ -41,6 +41,7 @@ export interface WorkerConfig {
   usdPerEgressByte: number;
   railsCheckIntervalMs: number;
   approvalDeadlineSeconds: number;
+  taskSplit?: boolean;
   retentionSweepIntervalMs: number;
   workspaceTtlMs: number;
   installScanners: boolean;
@@ -205,6 +206,7 @@ export function loadWorkerConfig(env: Env = process.env): WorkerConfig {
       "WINDKEEL_APPROVAL_DEADLINE_SECONDS",
       DEFAULT_APPROVAL_DEADLINE_SECONDS,
     ),
+    taskSplit: boolean(env, "WINDKEEL_TASK_SPLIT", true),
     retentionSweepIntervalMs: positiveNumeric(
       env,
       "WINDKEEL_RETENTION_SWEEP_INTERVAL_MS",

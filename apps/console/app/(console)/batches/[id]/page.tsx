@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { BatchControls } from "../../../../components/batch-controls.tsx";
+import { OwnedPaths } from "../../../../components/owned-paths.tsx";
 import { BatchProgressBar } from "../../../../components/batch-progress.tsx";
 import { currentOrganization, getBatch, getIdentity } from "../../../../lib/api.ts";
 import { BATCH_STATUS_LABEL, batchControls, itemState, STOP_REASON_LABEL, usd } from "../../../../lib/batches.ts";
@@ -81,6 +82,7 @@ export default async function BatchPage({ params }: { params: Promise<{ id: stri
                 <td>
                   {item.repositoryFullName}
                   {item.title ? <div className="console-meta">{item.title}</div> : null}
+                  {item.ownedPaths?.length ? <OwnedPaths paths={item.ownedPaths} /> : null}
                 </td>
                 <td>{item.runId ? <Link href={`/runs/${item.runId}`}>{itemState(item)}</Link> : itemState(item)}</td>
                 <td>{item.finalVerdict ?? "—"}</td>

@@ -49,6 +49,7 @@ export interface StageConfig {
   makerVendor: string;
   checkerModels: ModelPolicy;
   approvalDeadlineSeconds?: number | undefined;
+  taskSplit?: boolean | undefined;
   installScanners: boolean;
   environmentSnapshots?: EnvironmentSnapshotConfig | undefined;
   makerBrowser?: boolean | undefined;
@@ -76,6 +77,7 @@ export interface StageDeps {
     | undefined;
   evidence?: { storage: EvidenceStorage; bucket: string } | undefined;
   runModels?: ((engineeringRunId: string) => Promise<RunModelConfig | null>) | undefined;
+  startRun?: ((engineeringRunId: string) => Promise<{ enqueued: boolean }>) | undefined;
   humanEditing?: HumanEditingDeps | undefined;
   afterRepairLoop?: ((deps: StageDeps, engineeringRunId: string) => Promise<void>) | undefined;
 }

@@ -12,6 +12,8 @@ import { KnowledgePanel } from "../../../../components/knowledge-panel.tsx";
 import { Skeleton, SkeletonLines } from "../../../../components/skeleton.tsx";
 import { StageRail } from "../../../../components/stage-rail.tsx";
 import { StatusDot, VerdictBadge } from "../../../../components/status.tsx";
+import { OwnedPaths } from "../../../../components/owned-paths.tsx";
+import { SplitPlanView } from "../../../../components/split-plan.tsx";
 import { CriteriaChecklist } from "../../../../components/criteria-checklist.tsx";
 import { ProgressScrubber } from "../../../../components/progress-scrubber.tsx";
 import { VerificationSummary } from "../../../../components/verification-summary.tsx";
@@ -141,8 +143,8 @@ export default async function RunPage({ params, searchParams }: Props) {
         <nav className="oq-tabs console-workspace__tabs" aria-label="Workspace">
           {tabsFor(humanWorkspace).map(([key, label]) => (
             <Link key={key} className="oq-tab" aria-current={tab === key ? "page" : undefined} href={workspaceHref(id, key)} scroll={false}>
-              {label}
-              {key === "criteria" ? <span className="oq-tab__count">{report.task.criteria.length}</span> : null}
+              {key === "criteria" && report.split ? "Sub-tasks" : label}
+              {key === "criteria" ? <span className="oq-tab__count">{report.split ? report.split.slices.length : report.task.criteria.length}</span> : null}
               {key === "evidence" && verdict ? <VerdictBadge verdict={verdict} /> : null}
             </Link>
           ))}
@@ -178,7 +180,9 @@ export default async function RunPage({ params, searchParams }: Props) {
               <BrowserTab runId={id} taskId={taskId} state={report.state} />
             </Suspense>
           ) : null}
-          {tab === "criteria" ? <CriteriaChecklist runId={id} report={report} /> : null}
+          {tab === "criteria" && report.split ? <SplitPlanView split={report.split} /> : null}
+          {tab === "criteria" && !report.split ? <CriteriaChecklist runId={id} report={report} /> : null}
+          {tab === "criteria" && report.ownedPaths ? <OwnedPaths paths={report.ownedPaths} /> : null}
           {tab === "evidence" ? <EvidenceTab runId={id} detail={detail} view={view} /> : null}
           {tab === "progress" ? (
             <Suspense fallback={<SkeletonLines lines={6} />}>
@@ -311,6 +315,13 @@ async function Decision({ runId, detail }: { runId: string; detail: RunDetail })
     criteriaSatisfied: report.criteria.satisfied,
     hasPullRequest: pr.url !== null,
     merge: mergeFacts(merge),
+    split: report.split
+      ? {
+          count: report.split.slices.length,
+          totalSpendCapUsd: report.split.totalSpendCapUsd,
+          criteriaWrittenByModel: report.split.criteriaWrittenByModel,
+        }
+      : null,
   }, takeover
     ? {
         enabled: true,
