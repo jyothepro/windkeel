@@ -50,6 +50,11 @@ test("the follow-up prompt quotes reviewers and keeps the criteria the contract"
   assert.ok(bodyLines.every((line) => line.startsWith(">")), "reviewer text never becomes structure");
 });
 
+test("the requester's own notes reach the maker whole, up to the length the request accepts", () => {
+  const notes = `${"a".repeat(3_990)} the end`;
+  assert.ok(renderFollowUpSection({ ...FOLLOW_UP, notes }, []).includes("the end"));
+});
+
 function request(body, { event, delivery }) {
   const rawBody = JSON.stringify(body);
   return {

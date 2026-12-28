@@ -9,6 +9,7 @@ import { isSafeArtifactPath } from "@windkeel/verification/evidence/paths.js";
 import type { SandboxHandle } from "../sandbox/provider.js";
 import { MAKER_BROWSER_OUT_DIR } from "../sandbox/maker-browser/install.js";
 import { capAgentText } from "./agent-events.js";
+import { MAX_ELEMENTS_BYTES, elementsFileOf, parseScreenshotElements } from "./maker-screenshot-elements.js";
 import type { EvidenceStorage } from "./evidence-storage.js";
 import { withTransaction } from "./db/transaction.js";
 import { lockEngineeringRunRow } from "./stores/run-store.js";
@@ -57,6 +58,8 @@ export interface HarvestOptions {
   storage: { storage: EvidenceStorage; bucket: string } | undefined;
 
   max?: number | undefined;
+
+  finishedOnly?: boolean | undefined;
 }
 
 interface IndexEntry {
@@ -109,6 +112,8 @@ export async function harvestMakerScreenshots(pool: Pool, options: HarvestOption
       ? parseIndex((await handle.readFile(`${dir}/${INDEX_FILE}`)).toString("utf8"))
       : new Map<string, IndexEntry>();
 
+  const sizes = new Map(files.map((f) => [f.path, f.bytes]));
+
   const known = new Set(await selectMakerScreenshotShas(pool, engineeringRunId));
   let kept = known.size;
 
@@ -117,13 +122,15 @@ export async function harvestMakerScreenshots(pool: Pool, options: HarvestOption
   let reads = 0;
   const readBudget = 2 * max;
 
-  const accepted: Array<{ path: string; sha256: string; bytes: Buffer; meta: IndexEntry | undefined }> = [];
+  const accepted: Array<{ path: string; sha256: string; bytes: Buffer; elements: string | null; meta: IndexEntry | undefined }> = [];
   for (const file of files) {
     if (file.path === INDEX_FILE) continue;
+    if (options.finishedOnly && !index.has(file.path)) continue;
     if (!isSafeArtifactPath(file.path)) {
       result.dropped.push({ path: capAgentText(file.path, NAME_LIMIT), reason: "unsafe_path" });
       continue;
     }
+    if (file.path.endsWith(".elements.json")) continue;
     if (!file.path.toLowerCase().endsWith(".png")) {
       result.dropped.push({ path: file.path, reason: "not_png" });
       continue;
@@ -155,13 +162,16 @@ export async function harvestMakerScreenshots(pool: Pool, options: HarvestOption
     }
     known.add(sha256);
     kept += 1;
-    accepted.push({ path: file.path, sha256, bytes, meta: index.get(file.path) });
+    accepted.push({ path: file.path, sha256, bytes, elements: await readElements(handle, dir, file.path, sizes), meta: index.get(file.path) });
   }
   if (accepted.length === 0) return result;
 
   const local = await mkdtemp(join(tmpdir(), "windkeel-maker-screenshots-"));
   try {
-    for (const shot of accepted) await writeFile(join(local, `${shot.sha256}.png`), shot.bytes);
+    for (const shot of accepted) {
+      await writeFile(join(local, `${shot.sha256}.png`), shot.bytes);
+      if (shot.elements) await writeFile(join(local, `${shot.sha256}.elements.json`), shot.elements);
+    }
     await options.storage.storage.putPackage(local, options.storage.bucket, makerScreenshotPrefix(engineeringRunId));
   } finally {
     await rm(local, { recursive: true, force: true });
@@ -194,6 +204,15 @@ export async function harvestMakerScreenshots(pool: Pool, options: HarvestOption
     }
   });
   return result;
+}
+
+async function readElements(handle: SandboxHandle, dir: string, png: string, sizes: ReadonlyMap<string, number>): Promise<string | null> {
+  const path = elementsFileOf(png);
+  const size = sizes.get(path);
+  if (size === undefined || size > MAX_ELEMENTS_BYTES) return null;
+  const bytes = await handle.readFile(`${dir}/${path}`).catch(() => null);
+  const elements = bytes ? parseScreenshotElements(bytes) : null;
+  return elements ? JSON.stringify(elements) : null;
 }
 
 export interface MakerScreenshot {

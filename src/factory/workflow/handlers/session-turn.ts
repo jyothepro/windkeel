@@ -87,6 +87,7 @@ export async function pollSession(
   }
 
   if (turnEnded && !summary.stoppedBy) await harvestScreenshots(deps, context.engineeringRunId, agentRunId);
+  else if (!turnEnded && read.events.some(tookScreenshot)) await harvestScreenshots(deps, context.engineeringRunId, agentRunId, true);
 
   const takingOver = turnEnded && !summary.stoppedBy && (await pendingTakeover(pool, context.engineeringRunId)) !== null;
   if (turnEnded && !summary.stoppedBy && !takingOver) {
@@ -210,7 +211,11 @@ export async function recordSessionBinding(
   });
 }
 
-async function harvestScreenshots(deps: StageDeps, engineeringRunId: string, agentRunId: string): Promise<void> {
+function tookScreenshot(event: WorkerEvent): boolean {
+  return event.type === "command_finished" && /\bwindkeel-browse\b[^\n]*\bscreenshot\b/.test(event.command);
+}
+
+async function harvestScreenshots(deps: StageDeps, engineeringRunId: string, agentRunId: string, midTurn = false): Promise<void> {
   if (deps.config.makerBrowser === false || !deps.evidence) return;
   try {
     const maker = (await listWorkspaces(deps.pool, engineeringRunId)).find(
@@ -225,6 +230,7 @@ async function harvestScreenshots(deps: StageDeps, engineeringRunId: string, age
       agentRunId,
       storage: deps.evidence,
       max: deps.config.makerScreenshotMax,
+      finishedOnly: midTurn,
     });
     if (harvested.dropped.length) {
       console.warn(

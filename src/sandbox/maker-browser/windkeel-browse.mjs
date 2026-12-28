@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 
 import { spawn } from "node:child_process";
-import { appendFileSync, mkdirSync, readdirSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { connect } from "node:net";
 import { join, resolve } from "node:path";
 
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "[::1]", "::1"]);
 const MAX_CONSOLE_ERRORS = 20;
 const MAX_TEXT = 500;
+const MAX_ELEMENTS = 600;
+const ELEMENTS_TIMEOUT_MS = 5_000;
 
 const out = resolve(process.env.WINDKEEL_BROWSER_OUT || join(process.cwd(), ".windkeel", "browser"));
 
@@ -58,6 +60,104 @@ async function chromium() {
     return (await import("playwright-core")).chromium;
   } catch (error) {
     fail(3, `browser_unavailable: playwright-core is not installed (${cut(error?.message)})`);
+  }
+}
+
+function collectElements({ max, fullPage }) {
+  const line = (value, limit) => {
+    const s = String(value ?? "").replace(/\s+/g, " ").trim();
+    return s.length > limit ? `${s.slice(0, limit - 1)}…` : s;
+  };
+  const matchesOnce = (selector) => {
+    try {
+      return document.querySelectorAll(selector).length === 1;
+    } catch {
+      return false;
+    }
+  };
+  const ownSelector = (el) => {
+    if (el.id && matchesOnce(`#${CSS.escape(el.id)}`)) return `#${CSS.escape(el.id)}`;
+    for (const name of ["data-testid", "data-test", "data-cy"]) {
+      const value = el.getAttribute(name);
+      if (value && matchesOnce(`[${name}=${JSON.stringify(value)}]`)) return `[${name}=${JSON.stringify(value)}]`;
+    }
+    return null;
+  };
+  const selectorOf = (el) => {
+    const steps = [];
+    for (let at = el; at && at !== document.documentElement; at = at.parentElement) {
+      const own = ownSelector(at);
+      if (own) return [own, ...steps].join(" > ");
+      const tag = CSS.escape(at.localName);
+      const twins = at.parentElement ? [...at.parentElement.children].filter((c) => c.localName === at.localName) : [];
+      steps.unshift(twins.length > 1 ? `${tag}:nth-of-type(${twins.indexOf(at) + 1})` : tag);
+      const path = steps.join(" > ");
+      if (matchesOnce(path)) return path;
+    }
+    return steps.join(" > ");
+  };
+  const openingTag = (el) => {
+    const attributes = [...el.attributes]
+      .filter((a) => a.name !== "value" && a.name !== "nonce" && a.name !== "style")
+      .map((a) => ` ${a.name}="${line(a.value, 120)}"`);
+    return line(`<${el.localName}${attributes.join("")}>`, 500);
+  };
+  const react = (el) => {
+    const key = Object.keys(el).find((k) => k.startsWith("__reactFiber$"));
+    let component = null;
+    let source = null;
+    for (let fiber = key ? el[key] : null, hops = 0; fiber && hops < 50 && !component; fiber = fiber.return, hops++) {
+      const from = fiber._debugSource;
+      if (!source && from?.fileName) source = `${from.fileName}:${from.lineNumber}`;
+      if (typeof fiber.type === "function") component = fiber.type.displayName || fiber.type.name || null;
+    }
+    return { component: component ? line(component, 120) : null, source: source ? line(source, 300) : null };
+  };
+
+  const dx = fullPage ? window.scrollX : 0;
+  const dy = fullPage ? window.scrollY : 0;
+  const elements = [];
+  let truncated = false;
+  for (const el of document.body?.querySelectorAll("*") ?? []) {
+    if (el.ownerSVGElement || ["script", "style", "template", "noscript", "br"].includes(el.localName)) continue;
+    const box = el.getBoundingClientRect();
+    if (box.width < 4 || box.height < 4) continue;
+    if (!fullPage && (box.right <= 0 || box.bottom <= 0 || box.left >= window.innerWidth || box.top >= window.innerHeight)) continue;
+    const style = getComputedStyle(el);
+    if (style.visibility === "hidden" || style.opacity === "0") continue;
+    if (elements.length >= max) {
+      truncated = true;
+      break;
+    }
+    const text = line(el.innerText, 200);
+    elements.push({
+      selector: selectorOf(el),
+      tag: el.localName,
+      label: line(el.getAttribute("aria-label") || el.getAttribute("alt") || el.getAttribute("placeholder") || el.getAttribute("title") || text, 80),
+      text,
+      html: openingTag(el),
+      ...react(el),
+      x: Math.round(box.left + dx),
+      y: Math.round(box.top + dy),
+      width: Math.round(box.width),
+      height: Math.round(box.height),
+    });
+  }
+  return { elements, truncated };
+}
+
+async function elementsOf(page, png, fullPage) {
+  let timer;
+  const late = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error("timed out")), ELEMENTS_TIMEOUT_MS);
+  });
+  try {
+    const found = await Promise.race([page.evaluate(collectElements, { max: MAX_ELEMENTS, fullPage }), late]);
+    return { width: png.readUInt32BE(16), height: png.readUInt32BE(20), ...found };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -114,7 +214,10 @@ async function screenshot(rawUrl, flags) {
       }
     }
     title = cut(await page.title().catch(() => ""));
-    await page.screenshot({ path, fullPage: flags.fullPage === true });
+    const fullPage = flags.fullPage === true;
+    const png = await page.screenshot({ path, fullPage });
+    const elements = await elementsOf(page, png, fullPage);
+    if (elements) writeFileSync(path.replace(/\.png$/, ".elements.json"), JSON.stringify(elements));
   } finally {
     await browser.close().catch(() => {});
   }

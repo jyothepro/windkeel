@@ -1,11 +1,13 @@
 
 
+import type { ScreenshotElements } from "@windkeel/api-contract";
 import { runInOrganization } from "@windkeel/factory/tenancy";
 import type { Page } from "@windkeel/factory/runs";
 import { notFound, ok, type ApiDeps, type ApiError, type ApiResult, type Scope } from "./handlers.js";
 
 export interface MakerScreenshotStore {
   read(engineeringRunId: string, sha256: string): Promise<Buffer>;
+  readElements(engineeringRunId: string, sha256: string): Promise<Buffer>;
 }
 
 export interface MakerScreenshotView {
@@ -44,6 +46,38 @@ const SCREENSHOT_HEADERS: Readonly<Record<string, string>> = {
   "cache-control": "private, max-age=300",
 };
 
+function storageUnconfigured(): ApiResult {
+  return {
+    status: 503,
+    body: {
+      error: "this deployment has no object store configured, so screenshots cannot be served",
+      code: "storage_unconfigured",
+    } satisfies ApiError,
+  };
+}
+
+export async function runScreenshotElements(
+  deps: ApiDeps,
+  scope: Scope,
+  runId: string,
+  screenshotId: string,
+): Promise<ApiResult> {
+  if (!(await runInOrganization(deps.pool, scope.organizationId, runId))) return notFound("run");
+  const { getMakerScreenshot, parseScreenshotElements } = await import("@windkeel/factory/runs");
+  const shot = await getMakerScreenshot(deps.pool, runId, screenshotId);
+  if (!shot) return notFound("screenshot");
+  if (!deps.makerScreenshots) return storageUnconfigured();
+  const bytes = await deps.makerScreenshots.readElements(runId, shot.sha256).catch(() => null);
+  const elements = bytes ? parseScreenshotElements(bytes) : null;
+  if (!elements) {
+    return {
+      status: 404,
+      body: { error: "this screenshot was taken without a list of the page's elements", code: "no_elements" } satisfies ApiError,
+    };
+  }
+  return ok({ ...elements, evidence: false } satisfies ScreenshotElements);
+}
+
 export async function runScreenshotFile(
   deps: ApiDeps,
   scope: Scope,
@@ -54,15 +88,7 @@ export async function runScreenshotFile(
   const { getMakerScreenshot, isPng } = await import("@windkeel/factory/runs");
   const shot = await getMakerScreenshot(deps.pool, runId, screenshotId);
   if (!shot) return notFound("screenshot");
-  if (!deps.makerScreenshots) {
-    return {
-      status: 503,
-      body: {
-        error: "this deployment has no object store configured, so screenshots cannot be served",
-        code: "storage_unconfigured",
-      } satisfies ApiError,
-    };
-  }
+  if (!deps.makerScreenshots) return storageUnconfigured();
   let bytes: Buffer;
   try {
     bytes = await deps.makerScreenshots.read(runId, shot.sha256);

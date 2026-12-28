@@ -955,6 +955,16 @@
 .console-shots { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-4); grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
 .console-shot__title, .console-shot__errors { margin: var(--space-1) 0 0; white-space: normal; overflow-wrap: anywhere; }
 
+.console-picker { width: min(1320px, calc(100vw - 32px)); }
+.console-picker__stage { position: relative; overflow: auto; max-height: 65vh; border: 1px solid var(--color-border-subtle); border-radius: var(--radius-sm, 4px); }
+.console-picker__page { position: relative; cursor: crosshair; }
+.console-picker__page img { display: block; width: 100%; height: auto; }
+.console-picker__box { position: absolute; box-sizing: border-box; pointer-events: none; outline: 2px solid var(--color-accent-solid); background: color-mix(in srgb, var(--color-accent-solid) 18%, transparent); }
+.console-picker__name { min-height: var(--line-height-base, 1.5em); margin: 0; overflow-wrap: anywhere; }
+.console-element-notes { border: 1px solid var(--color-border-subtle); border-radius: var(--radius-lg); padding: var(--space-3); }
+.console-element-notes__item { display: grid; gap: var(--space-1); justify-items: start; }
+.console-element-notes__item .oq-input { width: 100%; }
+
 /* #391: a batch's progress, one segment per kind of child. Verdict colours, never a new hue. */
 .console-batch-progress { display: flex; height: 8px; border-radius: var(--radius-full, 999px); overflow: hidden; background: var(--color-bg-sunken); min-width: 120px; }
 .console-batch-progress__seg[data-kind="succeeded"] { background: var(--color-verdict-pass); }

@@ -27,6 +27,7 @@ export {
   getRunDiff,
   getRunWorkspace,
   getRunScreenshots,
+  getScreenshotElements,
   getRunEvidence,
   getRunMessages,
   listRepositorySecrets,

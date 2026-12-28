@@ -188,8 +188,8 @@ function plain(text: string, max: number): string {
   return text.replace(/[`\s\u0000-\u001f\u007f]+/g, " ").trim().slice(0, max);
 }
 
-function quote(text: string): string {
-  return quoteReviewText(text) ?? "> (no text)";
+function quote(text: string, max?: number): string {
+  return quoteReviewText(text, max) ?? "> (no text)";
 }
 
 export function renderFollowUpSection(
@@ -206,7 +206,7 @@ export function renderFollowUpSection(
     const how = item.kind === "review" && item.state === "changes_requested" ? "requested changes" : "commented";
     return `${plain(item.author, 60) || "a reviewer"} ${how}${where}:\n${quote(item.body)}`;
   });
-  if (followUp.notes) items.push(`${plain(followUp.requestedBy, 60) || "the requester"} asked:\n${quote(followUp.notes)}`);
+  if (followUp.notes) items.push(`${plain(followUp.requestedBy, 60) || "the requester"} asked:\n${quote(followUp.notes, MAX_NOTES_CHARS)}`);
   const ci = feedback.some((item) => item.kind === "ci_failure");
   return [
     "## Review feedback to address",

@@ -22,6 +22,7 @@ import {
   RepositoryGrantSchema,
   RunDiffSchema,
   ScheduleSchema,
+  ScreenshotElementsSchema,
   SelfViewSchema,
   ServicePrincipalSchema,
   WebhookEndpointSchema,
@@ -147,6 +148,7 @@ export const routeResponses = {
   runWorkspace: RunWorkspace,
   runScreenshots: list(MakerScreenshotSchema),
   runScreenshotFile: fileRoute,
+  runScreenshotElements: ScreenshotElementsSchema,
   runKnowledge: list(RunKnowledgeEntry),
   runReceipt: RunReceipt,
 

@@ -72,6 +72,7 @@ export type RouteName =
   | "runWorkspace"
   | "runScreenshots"
   | "runScreenshotFile"
+  | "runScreenshotElements"
   | "reapable"
   | "reap"
   | "tokens"
@@ -250,6 +251,7 @@ export const ROUTES: readonly RouteDefinition[] = [
   { method: "GET", pattern: "/v1/runs/:runId/workspace", name: "runWorkspace", ...READ },
   { method: "GET", pattern: "/v1/runs/:runId/screenshots", name: "runScreenshots", ...READ },
   { method: "GET", pattern: "/v1/runs/:runId/screenshots/:screenshotId", name: "runScreenshotFile", ...READ },
+  { method: "GET", pattern: "/v1/runs/:runId/screenshots/:screenshotId/elements", name: "runScreenshotElements", ...READ },
   { method: "POST", pattern: "/v1/runs/:runId/takeover", name: "takeoverRun", ...TAKEOVER },
   { method: "POST", pattern: "/v1/runs/:runId/submit", name: "submitRun", ...TAKEOVER },
   { method: "POST", pattern: "/v1/runs/:runId/handback", name: "handbackRun", ...TAKEOVER },

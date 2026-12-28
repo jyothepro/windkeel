@@ -258,6 +258,8 @@ async function dispatch(
         return await screenshotHandlers.runScreenshots(deps, scope, params["runId"]!);
       case "runScreenshotFile":
         return await screenshotHandlers.runScreenshotFile(deps, scope, params["runId"]!, params["screenshotId"]!);
+      case "runScreenshotElements":
+        return await screenshotHandlers.runScreenshotElements(deps, scope, params["runId"]!, params["screenshotId"]!);
       case "takeoverRun":
         return await takeoverHandlers.takeoverRun(deps, scope, params["runId"]!);
       case "submitRun":
