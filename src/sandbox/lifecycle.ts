@@ -1,5 +1,5 @@
 import type { ExecOptions, ExecResult } from "@windkeel/verification/exec/environment.js";
-import type { CredentialBrokerRule, SandboxHandle } from "./provider.js";
+import type { CredentialBrokerRule, NetworkEndpoint, SandboxHandle } from "./provider.js";
 import { executionPhasePolicy } from "./network-phase.js";
 
 const GIT_FLAGS_WITH_VALUE = new Set(["-c", "-C", "--git-dir", "--work-tree", "--namespace"]);
@@ -25,6 +25,7 @@ function rejectedResult(error: string): ExecResult {
 
 export interface ExecutionPhaseOptions {
   additionalAllowedDomains?: string[];
+  endpoints?: NetworkEndpoint[];
 }
 
 export async function runInExecutionPhase(
@@ -44,8 +45,14 @@ export async function runInExecutionPhase(
     );
   }
 
+  if (handle.role === "verifier" && phase.endpoints?.length) {
+    return rejectedResult(
+      "runInExecutionPhase: refusing to open an organization's MCP servers to a verifier-role sandbox (ADR-0048 §4).",
+    );
+  }
+
   await handle.updateNetworkPolicy(
-    executionPhasePolicy(modelApiDomain, phase.additionalAllowedDomains ?? []),
+    executionPhasePolicy(modelApiDomain, phase.additionalAllowedDomains ?? [], phase.endpoints ?? []),
   );
   await handle.applyCredentialBrokerRules(credentialRules);
 

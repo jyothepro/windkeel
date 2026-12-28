@@ -29,12 +29,15 @@ import {
   type TurnPaths,
 } from "../detached.js";
 import { crossCheckSelfReport, extractDiff } from "../diff.js";
+import { claudeMcpConfig, mcpEndpoints } from "../mcp.js";
 import { readWatermarkedLines } from "../watermark.js";
 import { ClaudeCodeEventNormalizer, normalizeClaudeCodeLine, type ClaudeCodeDiagnostic } from "./events.js";
 
 export { PINNED_CLAUDE_CODE_VERSION };
 
 export const CLAUDE_CODE_DISALLOWED_TOOLS = "WebFetch,WebSearch,mcp__*";
+
+const CLAUDE_CODE_DISALLOWED_WEB_TOOLS = "WebFetch,WebSearch";
 
 export function claudeCodeEnv(configDir: string, route: Pick<WorkerModelRoute, "baseUrl"> | undefined): Record<string, string> {
   const baseUrl = route?.baseUrl?.replace(/\/+$/, "").replace(/\/v1$/, "");
@@ -51,7 +54,12 @@ export function claudeCodeEnv(configDir: string, route: Pick<WorkerModelRoute, "
   };
 }
 
-function claudeCodeArgv(model: string | undefined, settingsPath: string, resumeSessionId?: string): string[] {
+function claudeCodeArgv(
+  model: string | undefined,
+  settingsPath: string,
+  mcpConfigPath: string | undefined,
+  resumeSessionId?: string,
+): string[] {
   return [
     "-p",
     "--bare",
@@ -62,8 +70,9 @@ function claudeCodeArgv(model: string | undefined, settingsPath: string, resumeS
     "--permission-mode",
     "bypassPermissions",
     "--strict-mcp-config",
+    ...(mcpConfigPath ? ["--mcp-config", mcpConfigPath] : []),
     "--disallowedTools",
-    CLAUDE_CODE_DISALLOWED_TOOLS,
+    mcpConfigPath ? CLAUDE_CODE_DISALLOWED_WEB_TOOLS : CLAUDE_CODE_DISALLOWED_TOOLS,
     "--settings",
     settingsPath,
     ...(resumeSessionId ? ["--resume", resumeSessionId] : []),
@@ -435,15 +444,19 @@ export class ClaudeCodeWorkerAdapter implements WorkerAdapter {
     const promptPath = `${state.scratchDir}/turn-${state.turn}.prompt.txt`;
     await state.handle.writeFile(promptPath, prompt);
     const identity = state.startedOn ?? (state.route ? identityOf(state.route) : undefined);
+    const mcpServers = state.route?.mcpServers ?? [];
+    const mcpConfigPath = mcpServers.length > 0 ? `${state.scratchDir}/turn-${state.turn}.mcp.json` : undefined;
+    if (mcpConfigPath) await state.handle.writeFile(mcpConfigPath, `${JSON.stringify(claudeMcpConfig(mcpServers), null, 2)}\n`);
     await launchDetached(state.handle, egress, {
       scratchDir: state.scratchDir,
       paths: state,
       workdir: state.workdir,
-      command: [this.options.binary, ...claudeCodeArgv(identity?.model, `${state.scratchDir}/settings.json`, resumeSessionId)],
+      command: [this.options.binary, ...claudeCodeArgv(identity?.model, `${state.scratchDir}/settings.json`, mcpConfigPath, resumeSessionId)],
       env: claudeCodeEnv(`${state.scratchDir}/claude-config`, identity),
       mkdirs: [`${state.scratchDir}/claude-config`],
       stdinPath: promptPath,
       label: "Claude Code",
+      endpoints: mcpEndpoints(mcpServers),
       adapterName: "ClaudeCodeWorkerAdapter",
     });
   }

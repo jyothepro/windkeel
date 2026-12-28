@@ -88,6 +88,24 @@ const KNOWLEDGE = /(^|\/)knowledge[^/]*$|(^|\/)run-knowledge|(^|\/)repo-digest/;
   check("adr-0032-verifier-no-knowledge", "the verifier never reads repository knowledge (ADR-0032 §1)", f);
 }
 
+// ADR-0048 §4: an organization's MCP servers belong to the maker, never the verifier.
+{
+  const f = [];
+  const MCP = /(^|\/)mcp-server[^/]*$|^src\/worker\/mcp$/;
+  const entries = [
+    ...walk(join(root, "packages/verification/src")).map(rel),
+    "src/factory/workflow/handlers/verifying.ts",
+    "src/factory/workflow/checker-models.ts",
+  ];
+  for (const [file, chain] of closure(entries)) {
+    if (MCP.test(rel(file).replace(/\.(ts|tsx|js)$/, ""))) f.push(`verifier reaches MCP servers: ${chain.join(" → ")}`);
+  }
+  for (const gone of ["src/factory/mcp-servers.ts", "src/worker/mcp.ts"]) {
+    if (!existsSync(join(root, gone))) f.push(`${gone} missing (update this check if it moved)`);
+  }
+  check("adr-0043-verifier-no-mcp-servers", "the verifier never reaches an organization's MCP servers (ADR-0048 §4)", f);
+}
+
 // ADR-0033 §3–§4: playbooks only strengthen the verifier; the verification package owns the merge.
 {
   const f = [];

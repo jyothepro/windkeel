@@ -398,6 +398,12 @@ function formatAgentStep(event: RunEvent["event"]): string {
       return `test  ${text("command")}  ${event["passed"] ? "passed" : "failed"} (${exit("exitCode")})`;
     case "file_changed":
       return `edit  ${text("path")}${typeof event["kind"] === "string" ? ` (${event["kind"]})` : ""}`;
+    case "tool_started":
+      return `tool  ${text("server")} ${text("tool")}`;
+    case "tool_finished":
+      return `tool  ${text("server")} ${text("tool")}  ${event["ok"] ? "ok" : "failed"}`;
+    case "tool_server_unavailable":
+      return `tool  ${text("server")} unavailable: ${text("reason")}`;
     case "thinking":
       return `think ${text("text")}`;
     case "message":

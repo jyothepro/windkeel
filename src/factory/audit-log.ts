@@ -64,6 +64,9 @@ export const AUDIT_ACTIONS = [
   "webhook_endpoint.updated",
   "webhook_endpoint.deleted",
   "webhook_endpoint.rotated",
+  "mcp_server.created",
+  "mcp_server.updated",
+  "mcp_server.deleted",
   "merging.changed",
 
   "run.approved",

@@ -17,6 +17,7 @@ import {
   type WorkerStartInput,
   type WorkerUsage,
 } from "../adapter.js";
+import { codexMcpArgs, mcpEndpoints } from "../mcp.js";
 import { readWatermarkedLines } from "../watermark.js";
 import { CODEX_DESCRIPTOR, harnessProviders, PINNED_CODEX_VERSION } from "../descriptor.js";
 import {
@@ -478,6 +479,7 @@ export class CodexWorkerAdapter implements WorkerAdapter {
       "danger-full-access",
       "--ignore-user-config",
       ...(identity ? codexModelArgs(identity) : []),
+      ...codexMcpArgs(state.route?.mcpServers),
       ...(resumeSessionId ? ["resume", resumeSessionId] : []),
       "--",
       prompt,
@@ -502,6 +504,7 @@ export class CodexWorkerAdapter implements WorkerAdapter {
       },
       mkdirs: [`${state.scratchDir}/codex-home`],
       label: "Codex",
+      endpoints: mcpEndpoints(state.route?.mcpServers),
       adapterName: "CodexWorkerAdapter",
     });
   }

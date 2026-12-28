@@ -1,6 +1,6 @@
 # ADR-0014: Sandbox secrets — brokered model keys, per-role scoped git tokens, phase-based egress
 
-- Status: Accepted; amended by ADR-0028 (proposed), ADR-0029 (proposed), ADR-0031
+- Status: Accepted; amended by ADR-0028 (proposed), ADR-0029 (proposed), ADR-0031, ADR-0048
 - Date: 2026-08-18
 
 ## Context

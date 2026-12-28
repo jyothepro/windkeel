@@ -1,5 +1,6 @@
 import type { RepairPacket } from "@windkeel/verification/engine/repair.js";
 import type { CredentialBrokerRule, SandboxHandle } from "../sandbox/provider.js";
+import type { WorkerMcpServer } from "./mcp.js";
 
 export type WorkerEvent =
   | {
@@ -24,6 +25,9 @@ export type WorkerEvent =
     }
   | { type: "file_changed"; path: string; kind?: FileChangeKind }
   | { type: "message"; text: string }
+  | { type: "tool_started"; server: string; tool: string }
+  | { type: "tool_finished"; server: string; tool: string; ok: boolean }
+  | { type: "tool_server_unavailable"; server: string; reason: string }
   | { type: "completed"; usage?: WorkerUsage }
   | { type: "failed"; error: string };
 
@@ -44,6 +48,7 @@ export interface WorkerModelRoute {
   baseUrl?: string;
   modelApiDomain: string;
   credentialRules: CredentialBrokerRule[];
+  mcpServers?: WorkerMcpServer[];
 }
 
 export interface WorkerStartInput {

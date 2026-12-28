@@ -11,6 +11,7 @@ import {
   type GateDecision,
   type SourceIssue,
 } from "../../criteria-gate.js";
+import { freezeRunMcpServers } from "../../mcp-servers.js";
 import { GITHUB_ISSUE_SOURCE } from "../../issue-intake.js";
 import { defaultLog, describeError } from "../../log.js";
 import { approvalDeadlineAt, DEFAULT_APPROVAL_DEADLINE_SECONDS } from "../../rails.js";
@@ -71,6 +72,7 @@ function createPlanningHandler(deps: StageDeps): StageHandler {
 
       const frozen = await freezeRunModels(deps, context.engineeringRunId, task);
       if ("refused" in frozen) return frozen.refused;
+      await freezeRunMcpServers(deps.pool, context.engineeringRunId, task);
       await updateEngineeringRun(deps.pool, context.engineeringRunId, {
         plan: { generated: false, criteriaProvenance: task.criteriaProvenance },
       });

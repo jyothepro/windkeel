@@ -141,3 +141,24 @@ test("#392: a maker screenshot is a row of its turn, and Windkeel's notes after 
   assert.ok(browser && browser.kind === "step" && browser.detail === "Chromium could not be downloaded");
   assert.equal(stepCount(turn!), 1, "a screenshot is not a step");
 });
+
+test("ADR-0048: an MCP tool call is one row that resolves, and a server left out is a note that reopens nothing", () => {
+  const items = foldFeed(
+    [
+      agent({ type: "tool_started", server: "docs", tool: "lookup" }, "ar-mcp"),
+      agent({ type: "tool_finished", server: "docs", tool: "lookup", ok: true }, "ar-mcp"),
+      agent({ type: "tool_finished", server: "docs", tool: "write", ok: false }, "ar-mcp"),
+      agent({ type: "completed" }, "ar-mcp"),
+      agent({ type: "tool_server_unavailable", server: "wiki", reason: "it was removed" }, "ar-mcp"),
+    ],
+    true,
+  );
+  const [turn] = turnsOf(items);
+  assert.equal(turn!.ended, true);
+  const rows = turn!.rows.flatMap((r) => (r.kind === "step" ? [[r.target, r.state, r.detail]] : []));
+  assert.deepEqual(rows, [
+    ["docs lookup", "done", null],
+    ["docs write", "failed", null],
+    ["wiki unavailable — the maker worked without it", "done", "it was removed"],
+  ]);
+});

@@ -56,6 +56,7 @@ credential.
 | `GET` / `POST /v1/service-principals`, `DELETE /v1/service-principals/{id}` (or `POST …/{id}/delete`) | `tokens.manage`. See [service principals](#service-principals) |
 | `GET` / `POST /v1/service-principals/{id}/tokens`, `DELETE …/tokens/{tokenId}` (or `POST …/tokens/{tokenId}/revoke`) | `tokens.manage` |
 | `GET` / `POST /v1/integrations`, `DELETE /v1/integrations/{id}`, `POST /v1/integrations/{id}/routes`, `PATCH` / `DELETE /v1/integrations/{id}/routes/{routeId}` | `runs.read` to list, `integrations.manage` to change. Slack, Linear and Jira workspaces and where their work goes — see [integrations.md](integrations.md) |
+| `GET` / `POST /v1/mcp-servers`, `PATCH` / `DELETE /v1/mcp-servers/{id}` | `runs.read` to read, `integrations.manage` to change. The maker's own MCP servers — see [mcp-servers.md](mcp-servers.md) |
 | `GET` / `POST /v1/schedules`, `GET` / `PATCH` / `DELETE /v1/schedules/{id}`, `POST /v1/schedules/{id}/fire`, `GET /v1/schedules/preview` | `runs.read` to read, `schedules.manage` to change or fire. Cron-triggered tasks — see [schedules.md](schedules.md) |
 | `GET` / `POST /v1/batches`, `GET /v1/batches/{id}`, `POST /v1/batches/{id}/pause` / `resume` / `cancel` | `runs.read` to read, `batches.manage` to create or change. One change fanned out into many independently verified runs — see [batches](#batches) and [batches.md](batches.md) |
 | `GET` / `POST /v1/model-credentials`, `PUT` / `DELETE /v1/model-credentials/{id}`, `POST …/{id}/validate` | `models.read` to list, `models.manage` to change. See [model credentials](#model-credentials) |
@@ -565,6 +566,8 @@ pages; this table is the index.
 | `POST /v1/integrations` | `integrations.manage` | `201 {connection}` (`200` when this organization already holds it) | [Integrations](#integrations) |
 | `DELETE /v1/integrations/{id}` | `integrations.manage` | `200 {connection}`, disconnected | [Integrations](#integrations) |
 | `POST /v1/integrations/{id}/routes`, `PATCH` / `DELETE …/routes/{routeId}` | `integrations.manage` | `201 {route}`, `200 {route}`, `200 {deleted}` | [Integrations](#integrations) |
+| `GET /v1/mcp-servers` | `runs.read` | every server: name, URL, repository, whether it is on, the token's header and last four characters | [mcp-servers.md](mcp-servers.md) |
+| `POST /v1/mcp-servers`, `PATCH` / `DELETE /v1/mcp-servers/{id}` | `integrations.manage` | `201`, `200`, `200` | [mcp-servers.md](mcp-servers.md) |
 | `GET /v1/schedules`, `GET /v1/schedules/{id}`, `GET /v1/schedules/preview` | `runs.read` | a page of schedules; one schedule; the next fire times | [schedules.md](schedules.md) |
 | `POST /v1/schedules`, `PATCH` / `DELETE /v1/schedules/{id}` | `schedules.manage` | `201`, `200`, `200` | [schedules.md](schedules.md) |
 | `POST /v1/schedules/{id}/fire` | `schedules.manage` | `202 {accepted, taskId, engineeringRunId, enqueued}`; `409 run_in_flight` / `run_requeued` | [schedules.md](schedules.md) |

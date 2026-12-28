@@ -2,10 +2,13 @@ import { isModelProvider, PROVIDERS, type ModelProvider } from "@windkeel/verifi
 import { authHeaderFor, makerModelKeyRule, resolvedModelKeyRule } from "../../sandbox/credential-broker.js";
 import type { WorkerModelRoute } from "../../worker/adapter.js";
 import { harnessProviderRefusal } from "../../worker/descriptor.js";
+import type { WorkerMcpServer } from "../../worker/mcp.js";
 import { HarnessUnavailableError, workerFor } from "../../worker/registry.js";
+import { recordToolServersUnavailable } from "../agent-events.js";
 import type { KeySource } from "../model-policy.js";
 import { getModelCredential, ModelCredentialError, openModelCredential } from "../model-credentials.js";
-import { assertSafeBaseUrl, type EndpointGuardOptions } from "../model-endpoint-guard.js";
+import { makerMcpServers, McpServerError, type UnavailableMcpServer } from "../mcp-servers.js";
+import { allowLocalhostHttpFromEnv, assertSafeBaseUrl, type EndpointGuardOptions } from "../model-endpoint-guard.js";
 import { getEngineeringRun, getEngineeringTask } from "../repositories.js";
 import { secretPrivateKeys } from "../worker-config.js";
 import { runModelsOf } from "./run-models.js";
@@ -18,6 +21,7 @@ export interface MakerRoute {
   keySource: KeySource;
   credential?: { id: string; label: string; organizationId: string };
   route: WorkerModelRoute;
+  unavailableMcpServers?: UnavailableMcpServer[];
 }
 
 export class MakerRouteError extends Error {
@@ -54,6 +58,44 @@ export async function makerRouteFor(
   deps: RouteDeps,
   engineeringRunId: string,
   guard: Pick<EndpointGuardOptions, "resolve"> = {},
+): Promise<MakerRoute> {
+  const maker = await makerModelRouteFor(deps, engineeringRunId, guard);
+  const { servers, unavailable } = await makerMcpServers(deps.pool, {
+    engineeringRunId,
+    modelApiDomain: maker.route.modelApiDomain,
+    privateKeys: secretPrivateKeys(deps.config),
+    allowLocalhostHttp: allowLocalhostHttpFromEnv(),
+  });
+  return {
+    ...maker,
+    ...(servers.length > 0 ? { route: { ...maker.route, mcpServers: servers.map(withRouteErrors) } } : {}),
+    ...(unavailable.length > 0 ? { unavailableMcpServers: unavailable } : {}),
+  };
+}
+
+function withRouteErrors(server: WorkerMcpServer): WorkerMcpServer {
+  const { auth } = server;
+  if (!auth) return server;
+  return {
+    ...server,
+    auth: {
+      header: auth.header,
+      resolveSecret: async () => {
+        try {
+          return await auth.resolveSecret();
+        } catch (err) {
+          if (!(err instanceof McpServerError) && !(err instanceof Error && err.name === "SealedSecretError")) throw err;
+          throw new MakerRouteError(`the token for the MCP server "${server.name}" could not be used: ${err.message}`, { cause: err });
+        }
+      },
+    },
+  };
+}
+
+async function makerModelRouteFor(
+  deps: RouteDeps,
+  engineeringRunId: string,
+  guard: Pick<EndpointGuardOptions, "resolve">,
 ): Promise<MakerRoute> {
   const { config } = deps;
   const snapshot = await runModelsOf(deps, engineeringRunId);
@@ -245,6 +287,18 @@ async function organizationOf(deps: Pick<StageDeps, "pool">, engineeringRunId: s
   const task = run ? await getEngineeringTask(deps.pool, run.taskId) : null;
   if (!task) throw new Error(`maker route: no task for run ${engineeringRunId}`);
   return task.organizationId;
+}
+
+export async function noteUnavailableMcpServers(
+  deps: Pick<StageDeps, "pool">,
+  engineeringRunId: string,
+  agentRunId: string,
+  maker: MakerRoute,
+): Promise<void> {
+  if (!maker.unavailableMcpServers) return;
+  await recordToolServersUnavailable(deps.pool, engineeringRunId, agentRunId, maker.unavailableMcpServers).catch((err: unknown) => {
+    console.warn(`tool_server_unavailable for run ${engineeringRunId} was not recorded: ${err instanceof Error ? err.message : String(err)}`);
+  });
 }
 
 export type MakerKeyFailure = "unauthorized" | "rate_limited";

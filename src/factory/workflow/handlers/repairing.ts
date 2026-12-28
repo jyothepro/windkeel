@@ -29,7 +29,7 @@ import {
 import { continues, endRepairLoop, ends, settleStage, type StageResult } from "./loop-exit.js";
 import { makerTurnDestination } from "./human-editing.js";
 import { makerModelFor } from "../run-models.js";
-import { makerKeyFailureReason, MakerRouteError, makerRouteErrorOf, makerDepsFor, makerRouteFor } from "../maker-route.js";
+import { makerKeyFailureReason, MakerRouteError, makerRouteErrorOf, makerDepsFor, makerRouteFor, noteUnavailableMcpServers } from "../maker-route.js";
 import { acquireWorkspaceHandle } from "./attach-workspace.js";
 import { makerWorkspaceOf, missingMakerReason } from "./maker-workspace.js";
 import { clearSessionProgress, loadSessionProgress } from "./session-progress.js";
@@ -168,6 +168,7 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
   if (!inFlight) {
     await updateAgentRun(pool, agentRun.id, { startedAt: new Date() });
     await updateRepairAttempt(pool, attempt.id, { agentRunId: agentRun.id });
+    await noteUnavailableMcpServers(deps, engineeringRunId, agentRun.id, makerRoute);
   }
 
   try {

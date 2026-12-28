@@ -71,7 +71,24 @@ const FILE_TOOLS: Readonly<Record<string, FileChangeKind | undefined>> = {
   Write: undefined,
 };
 
+const MCP_TOOL = /^mcp__([a-z0-9-]+)__(.+)$/;
+
+const MCP_PENDING: ReadonlySet<string> = new Set(["connected", "pending"]);
+
+function unavailableServers(raw: unknown): WorkerEvent[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((entry): WorkerEvent[] => {
+    if (!isObject(entry)) return [];
+    const server = asString(entry["name"]);
+    const status = asString(entry["status"]);
+    if (!server || !status || MCP_PENDING.has(status)) return [];
+    const reason = status === "needs-auth" ? "it refused the agent's request as unauthorized" : `the agent could not connect to it (${status})`;
+    return [{ type: "tool_server_unavailable", server, reason }];
+  });
+}
+
 export class ClaudeCodeEventNormalizer {
+  private readonly toolCalls = new Map<string, { server: string; tool: string }>();
   private readonly commands = new Map<string, { command: string; isTest: boolean }>();
   private terminated = false;
   verdict: { kind: "completed" } | { kind: "failed"; error: string } | undefined;
@@ -111,11 +128,12 @@ export class ClaudeCodeEventNormalizer {
     if (subtype === "init") {
       const sessionId = asString(raw["session_id"]);
       if (sessionId) this.sessionId = sessionId;
+      const unavailable = unavailableServers(raw["mcp_servers"]);
       const started: WorkerEvent = { type: "started", ...(sessionId ? { sessionId } : {}) };
       const source = raw["apiKeySource"];
       if (source === undefined) {
         this.diagnose("auth_source_unreported", "system/init reported no apiKeySource; the turn proceeds on the brokered key");
-        return [started];
+        return [started, ...unavailable];
       }
       if (source !== API_KEY_AUTH_SOURCE) {
         this.authRefused = true;
@@ -125,7 +143,7 @@ export class ClaudeCodeEventNormalizer {
         );
         return failed ? [started, failed] : [started];
       }
-      return [started];
+      return [started, ...unavailable];
     }
     if (subtype === "api_retry") {
       this.diagnose(
@@ -180,6 +198,12 @@ export class ClaudeCodeEventNormalizer {
       const kind = FILE_TOOLS[name];
       return [{ type: "file_changed", path, ...(kind ? { kind } : {}) }];
     }
+    const call = name === undefined ? null : MCP_TOOL.exec(name);
+    if (call) {
+      const { server, tool } = { server: call[1]!, tool: call[2]! };
+      if (id) this.toolCalls.set(id, { server, tool });
+      return [{ type: "tool_started", server, tool }];
+    }
     return [];
   }
 
@@ -190,6 +214,12 @@ export class ClaudeCodeEventNormalizer {
     for (const block of content) {
       if (!isObject(block) || block["type"] !== "tool_result") continue;
       const id = asString(block["tool_use_id"]);
+      const call = id ? this.toolCalls.get(id) : undefined;
+      if (call && id) {
+        this.toolCalls.delete(id);
+        events.push({ type: "tool_finished", ...call, ok: block["is_error"] !== true });
+        continue;
+      }
       const command = id ? this.commands.get(id) : undefined;
       if (!command || !id) continue;
       this.commands.delete(id);

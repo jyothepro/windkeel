@@ -278,6 +278,7 @@ const TOOL_ICON: Record<StepRow["tool"], React.ReactNode> = {
   think: <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.6.6 1 1.4 1 2.5h6c0-1.1.4-1.9 1-2.5A6 6 0 0 0 12 3z" />,
   retry: <path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" />,
   fail: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9 9l6 6M15 9l-6 6" />,
+  tool: <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4" />,
   browser: <path d="M3 5h18v14H3zM3 9h18M6 7h.01M9 7h.01" />,
 };
 

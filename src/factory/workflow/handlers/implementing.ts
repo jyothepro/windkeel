@@ -30,7 +30,7 @@ import { makerReleased, reacquireSession, recordLaunchedSession, thrownStageReas
 import { continues, endRepairLoop, ends, settleStage, type StageResult } from "./loop-exit.js";
 import { pendingHandback } from "../../human-session.js";
 import { makerTurnDestination, resumeAfterHandback } from "./human-editing.js";
-import { makerKeyFailureReason, MakerRouteError, makerRouteErrorOf, makerDepsFor, makerRouteFor } from "../maker-route.js";
+import { makerKeyFailureReason, MakerRouteError, makerRouteErrorOf, makerDepsFor, makerRouteFor, noteUnavailableMcpServers } from "../maker-route.js";
 import { makerKnowledge } from "../knowledge-flow.js";
 import {
   EMPTY_CHANGE_POLICY,
@@ -193,6 +193,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
         console.warn(`browser_unavailable for run ${engineeringRunId} was not recorded: ${err instanceof Error ? err.message : String(err)}`);
       });
     }
+    await noteUnavailableMcpServers(deps, engineeringRunId, agentRun.id, maker);
     const basePrompt = buildMakerPrompt(
       task,
       knowledge,
@@ -200,6 +201,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
         ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port }
         : undefined,
       attachments,
+      (route.mcpServers ?? []).map((server) => server.name),
     );
     const followUp = (await requireRun(deps, engineeringRunId)).followUp;
     const prompt = followUp

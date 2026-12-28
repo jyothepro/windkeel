@@ -53,7 +53,7 @@ const snapshot = (worker, maker) => ({
   policyIds: [],
 });
 const deps = (snap) => ({
-  pool: null,
+  pool: { query: async () => ({ rows: [] }) },
   config,
   workers: new Map([["codex", { name: "codex" }], ["claude-code", { name: "claude-code" }]]),
   runModels: async () => snap,

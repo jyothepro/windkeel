@@ -154,6 +154,9 @@ export const AgentStepSchema = z.object({
     "failed",
     "screenshot",
     "browser_unavailable",
+    "tool_started",
+    "tool_finished",
+    "tool_server_unavailable",
   ]),
   text: z.string().optional(),
   screenshotId: z.string().optional(),
@@ -167,6 +170,9 @@ export const AgentStepSchema = z.object({
   path: z.string().optional(),
   kind: z.enum(["add", "update", "delete"]).optional(),
   error: z.string().optional(),
+  server: z.string().optional(),
+  tool: z.string().optional(),
+  ok: z.boolean().optional(),
 });
 export type AgentStep = z.infer<typeof AgentStepSchema>;
 
