@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { interpret, parseCommand } from "../apps/ingress/dist/src/interpret.js";
+import { interpret, parseCommand, parseFixCommand } from "../apps/ingress/dist/src/interpret.js";
 
 /**
  * `interpret` has no I/O, so it gets the exhaustive truth table — every case ADR-0009 §2/§3 and
@@ -100,7 +100,7 @@ test("/windkeel approve and /windkeel cancel are commands; anything else is not"
   assert.equal(multiline.command, "approve", "the command is the first line; prose may follow");
 });
 
-test("a comment on a pull request is not a command surface", () => {
+test("a comment on a pull request is not a command surface, except /windkeel fix", () => {
   const intent = interpret(
     "issue_comment",
     base({
@@ -110,7 +110,61 @@ test("a comment on a pull request is not a command surface", () => {
     }),
   );
   assert.equal(intent.kind, "ignore");
-  assert.match(intent.reason, /not the pull request/);
+  assert.match(intent.reason, /only \/windkeel fix is read on a pull request/);
+});
+
+test("/windkeel fix on a pull request is a fix request carrying the notes after it", () => {
+  const intent = interpret(
+    "issue_comment",
+    base({
+      action: "created",
+      issue: { ...ISSUE, number: 9, pull_request: { url: "https://api.github.com/…/pulls/9" } },
+      comment: { body: "/windkeel fix use the retry helper\nand keep the timeout", user: { login: "reviewer" }, author_association: "MEMBER" },
+    }),
+  );
+  assert.equal(intent.kind, "pr_fix");
+  assert.equal(intent.pullNumber, 9);
+  assert.equal(intent.actor, "reviewer");
+  assert.equal(intent.authorAssociation, "MEMBER");
+  assert.equal(intent.notes, "use the retry helper\nand keep the timeout");
+  assert.equal(intent.feedback, null);
+});
+
+test("/windkeel fix from a bot is ignored", () => {
+  const intent = interpret(
+    "issue_comment",
+    base({
+      action: "created",
+      issue: { ...ISSUE, pull_request: { url: "https://api.github.com/…/pulls/9" } },
+      comment: { body: "/windkeel fix", user: { login: "helper[bot]", type: "Bot" } },
+      sender: { login: "helper[bot]", type: "Bot" },
+    }),
+  );
+  assert.equal(intent.kind, "ignore");
+});
+
+test("parseFixCommand reads only a leading /windkeel fix", () => {
+  assert.deepEqual(parseFixCommand("/windkeel fix"), { notes: null });
+  assert.deepEqual(parseFixCommand("/orqon fix  rename it "), { notes: "rename it" });
+  assert.deepEqual(parseFixCommand("/windkeel fix\n\nplease rename"), { notes: "please rename" });
+  assert.equal(parseFixCommand("please /windkeel fix"), null);
+  assert.equal(parseFixCommand("/windkeel fixit"), null);
+});
+
+test("a changes_requested review that starts with /windkeel fix is a fix request with its text as feedback", () => {
+  const intent = interpret(
+    "pull_request_review",
+    base({
+      action: "submitted",
+      pull_request: { number: 9, head: { ref: "windkeel/run/x", repo: { full_name: REPOSITORY.full_name } }, base: { repo: { full_name: REPOSITORY.full_name } } },
+      review: { id: 77, state: "changes_requested", body: "/windkeel fix\nName the constant.", user: { login: "alice" }, author_association: "OWNER" },
+    }),
+  );
+  assert.equal(intent.kind, "pr_fix");
+  assert.equal(intent.authorAssociation, "OWNER");
+  assert.equal(intent.notes, null);
+  assert.equal(intent.feedback.body, "Name the constant.");
+  assert.equal(intent.feedback.reviewId, 77);
 });
 
 test("issue_comment actions other than created are ignored", () => {

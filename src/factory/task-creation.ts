@@ -3,6 +3,7 @@ import type { Criterion } from "@windkeel/verification/evidence/format.js";
 import { type RiskLevel, runRails } from "./rails.js";
 import type { TaskModelOverride } from "./model-policy.js";
 import type { PlaybookSnapshot } from "./playbooks.js";
+import type { RunFollowUp } from "./stores/run-store.js";
 import {
   type EngineeringRun,
   type EngineeringTask,
@@ -75,6 +76,7 @@ export async function startNewRun(
   options: RailsOptions & {
 
     modelOverride?: TaskModelOverride | null;
+    followUp?: RunFollowUp | null;
   } = {},
   admitRun: RunAdmission,
 ): Promise<EngineeringRun> {
@@ -86,7 +88,7 @@ export async function startNewRun(
 async function insertRun(
   db: Queryable,
   taskId: string,
-  options: RailsOptions & { modelOverride?: TaskModelOverride | null },
+  options: RailsOptions & { modelOverride?: TaskModelOverride | null; followUp?: RunFollowUp | null },
 ): Promise<EngineeringRun> {
   const rails = runRails({
     ...(options.spendCapUsd !== undefined ? { spendCapUsd: options.spendCapUsd } : {}),
@@ -102,5 +104,6 @@ async function insertRun(
     spendCapUsd: rails.spend_cap_usd,
     wallClockCapSeconds: rails.wall_clock_cap_seconds,
     ...(options.modelOverride ? { modelOverride: options.modelOverride } : {}),
+    ...(options.followUp ? { followUp: options.followUp } : {}),
   });
 }

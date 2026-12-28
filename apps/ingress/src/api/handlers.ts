@@ -75,6 +75,7 @@ export {
 export {
   approveRun,
   cancelRun,
+  fixRun,
   sendRunMessage,
 } from "./run-commands.js";
 export {

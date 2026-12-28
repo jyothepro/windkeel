@@ -150,6 +150,7 @@ const REMOTE_COMMANDS = new Set([
   "attempts",
   "approve",
   "cancel",
+  "fix",
   "say",
   "messages",
   "secrets",

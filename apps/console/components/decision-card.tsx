@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { approve, cancel, handBack, mergePullRequest, runAgain, runAgainWith, submit, takeOver, type CommandResult } from "../app/(console)/runs/[id]/actions.ts";
+import { approve, cancel, fixReview, handBack, mergePullRequest, runAgain, runAgainWith, submit, takeOver, type CommandResult } from "../app/(console)/runs/[id]/actions.ts";
 import { MERGE_METHODS, attemptLine, mergeButtonLabel, type MergeEligibility } from "../lib/merge.ts";
 import { shortSha } from "../lib/format.ts";
 import type { ModelPicker } from "../lib/model-picker.ts";
@@ -36,6 +36,8 @@ export function DecisionCard({
   const dialog = useRef<HTMLDialogElement>(null);
   const againDialog = useRef<HTMLDialogElement>(null);
   const mergeDialog = useRef<HTMLDialogElement>(null);
+  const fixDialog = useRef<HTMLDialogElement>(null);
+  const canFix = state === "WAITING_FOR_HUMAN" && pullRequestUrl !== null;
   const isDraft = merge?.isDraft === true;
   const attempt = merge?.merge ?? null;
   useEffect(() => {
@@ -200,6 +202,11 @@ export function DecisionCard({
           {decision.primary ? button(decision.primary, true) : null}
           {decision.secondary && !collapsed ? button(decision.secondary, false) : null}
           {!collapsed ? (decision.also ?? []).map((action) => button(action, false)) : null}
+          {canFix && !collapsed ? (
+            <button type="button" className="oq-button" disabled={pending} onClick={() => fixDialog.current?.showModal()} data-fix-review>
+              Fix review comments…
+            </button>
+          ) : null}
           {canRunAgain && picker && !collapsed ? (
             <button type="button" className="oq-button oq-button--ghost" disabled={pending} onClick={() => againDialog.current?.showModal()}>
               Run again with…
@@ -280,6 +287,45 @@ export function DecisionCard({
                 </button>
                 <button type="submit" className="oq-button oq-button--primary" disabled={pending}>
                   {isDraft ? "Mark ready and merge" : "Merge"}
+                </button>
+              </div>
+            </form>
+          </dialog>
+        ) : null}
+        {canFix ? (
+          <dialog ref={fixDialog} className="oq-dialog" aria-labelledby={`fix-${runId}`}>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const notes = String(new FormData(e.currentTarget).get("notes") ?? "");
+                fixDialog.current?.close();
+                run(() => fixReview(runId, notes), (r) => r.runId && router.push(`/runs/${r.runId}`));
+              }}
+            >
+              <div className="oq-dialog__header">
+                <h2 className="oq-dialog__title" id={`fix-${runId}`}>
+                  Fix review comments
+                </h2>
+              </div>
+              <div className="oq-dialog__body oq-stack" style={{ ["--gap" as string]: "var(--space-3)" }}>
+                <p>
+                  A follow-up run starts from the pull request&rsquo;s head and addresses the review comments it hasn&rsquo;t addressed yet. It is verified again
+                  against the same criteria, and pushes to the same pull request only if verification passes. This run ends as superseded.
+                </p>
+                <div className="oq-field">
+                  <label className="oq-field__label" htmlFor={`fix-notes-${runId}`}>
+                    Anything else to change (optional)
+                  </label>
+                  <textarea id={`fix-notes-${runId}`} name="notes" className="oq-input" rows={4} maxLength={4000} />
+                  <p className="oq-field__hint">Same as commenting /windkeel fix on the pull request.</p>
+                </div>
+              </div>
+              <div className="oq-dialog__footer">
+                <button type="button" className="oq-button" onClick={() => fixDialog.current?.close()}>
+                  Not now
+                </button>
+                <button type="submit" className="oq-button oq-button--primary" disabled={pending}>
+                  Start the fix
                 </button>
               </div>
             </form>

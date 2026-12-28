@@ -40,6 +40,7 @@ import {
   gitCredentialInstallerFor,
 } from "./candidate-capture.js";
 import { buildMakerPrompt } from "./implementing-prompt.js";
+import { followUpFeedback, renderFollowUpSection } from "../../review-fix.js";
 
 export { buildMakerPrompt } from "./implementing-prompt.js";
 export type { MakerPromptBrowser } from "./implementing-prompt.js";
@@ -179,13 +180,17 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
         console.warn(`browser_unavailable for run ${engineeringRunId} was not recorded: ${err instanceof Error ? err.message : String(err)}`);
       });
     }
-    const prompt = buildMakerPrompt(
+    const basePrompt = buildMakerPrompt(
       task,
       knowledge,
       browser?.status === "installed" && config.makerBrowser !== false
         ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port }
         : undefined,
     );
+    const followUp = (await requireRun(deps, engineeringRunId)).followUp;
+    const prompt = followUp
+      ? `${basePrompt}\n\n${renderFollowUpSection(followUp, await followUpFeedback(pool, engineeringRunId))}`
+      : basePrompt;
     session = await worker.start({
       prompt,
       sandbox: handle,

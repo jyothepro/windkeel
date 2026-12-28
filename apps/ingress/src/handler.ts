@@ -11,7 +11,7 @@ import {
   authorizeLabeler,
   type CommenterPermissionLookup,
 } from "@windkeel/factory/runs";
-import type { AfterCommit, AuthorizedCommand, IngressActions } from "./actions.js";
+import type { AfterCommit, AuthorizedCommand, AuthorizedFix, IngressActions } from "./actions.js";
 import { type Intent, interpret } from "./interpret.js";
 import { SIGNATURE_HEADER, verifyWebhookSignature } from "./signature.js";
 
@@ -79,6 +79,18 @@ export function githubIntakeSource(deps: {
       if (intent.kind === "ignore") {
         return { kind: "ignore", reason: intent.reason, event, action };
       }
+      if (intent.kind === "pr_fix") {
+        const authorization = await authorizeCommenter(deps.permissions, {
+          repository: { owner: intent.repository.owner, name: intent.repository.name },
+          actor: intent.actor,
+          authorAssociation: intent.authorAssociation,
+        });
+        if (!authorization.ok) {
+          return { kind: "ignore", reason: `/windkeel fix refused: ${authorization.reason}`, event, action };
+        }
+        const authorized: AuthorizedFix = { ...intent, permission: authorization.permission };
+        return { kind: "act", intent: intent.kind, event, action, act: (tx) => dispatch(deps.actions, authorized, tx) };
+      }
       if (intent.kind === "command") {
         const authorization = await authorizeCommenter(deps.permissions, {
           repository: { owner: intent.repository.owner, name: intent.repository.name },
@@ -140,7 +152,7 @@ export async function handleWebhook(
 
 async function dispatch(
   actions: IngressActions,
-  intent: Exclude<Intent, { kind: "ignore" | "command" }> | AuthorizedCommand,
+  intent: Exclude<Intent, { kind: "ignore" | "command" | "pr_fix" }> | AuthorizedCommand | AuthorizedFix,
   tx: { db: PoolClient; deliveryKey: string; ignore(reason: string): Promise<void> },
 ): Promise<AfterCommit | void> {
   const db = tx.db;
@@ -169,5 +181,7 @@ async function dispatch(
       return actions.pullRequestClosed(intent, context);
     case "pr_review":
       return actions.pullRequestReview(intent, context);
+    case "pr_fix":
+      return actions.pullRequestFix(intent, context);
   }
 }

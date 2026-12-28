@@ -135,11 +135,12 @@ test("no route writes to an existing run's models: changing them is a new run (A
   const writes = ROUTES.filter((r) => r.method !== "GET" && r.pattern.startsWith("/v1/runs/:runId")).map((r) => r.name).sort();
   // Each of these is a command about the run's progress (merging its verified PR, #371, included);
   // none takes `models`, and none is a PUT/PATCH. ADR-0029 §3's intents (take over, submit, hand
-  // back, open the workspace) take no `models` either.
+  // back, open the workspace) take no `models` either, and a fix (ADR-0043) starts a new run.
   assert.deepEqual(writes, [
     "approveRun",
     "cancelRun",
     "captureRun",
+    "fixRun",
     "handbackRun",
     "mergeRun",
     "openWorkspaceSession",

@@ -246,6 +246,8 @@ async function dispatch(
         return await handlers.approveRun(deps, scope, params["runId"]!);
       case "cancelRun":
         return await handlers.cancelRun(deps, scope, params["runId"]!, request.body);
+      case "fixRun":
+        return await handlers.fixRun(deps, scope, params["runId"]!, request.body);
       case "captureRun":
         return await handlers.captureRun(deps, scope, params["runId"]!);
       case "runCapture":

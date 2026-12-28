@@ -31,7 +31,7 @@ import { gitCredentialsFor } from "./candidate-capture.js";
 import { runCandidateHistory, runCandidateShas } from "../../human-session.js";
 import { installSecretsFor } from "./install-secrets.js";
 import { environmentFor, requestBuildAfter } from "./environment.js";
-import { runBranchFor } from "../branch.js";
+import { branchRunIdOf, runBranchFor } from "../branch.js";
 import { makerModelFor } from "../run-models.js";
 import { CheckerKeyError, withCheckerModels } from "../checker-models.js";
 import { endRepairLoop, ends, settleStage, type StageResult } from "./loop-exit.js";
@@ -160,7 +160,7 @@ async function verify(deps: StageDeps, context: StageContext): Promise<StageResu
       trustedBase: base,
       repository: target.url,
       baseSha: candidateSha,
-      workingBranch: runBranchFor(engineeringRunId, task),
+      workingBranch: runBranchFor(branchRunIdOf(await getEngineeringRun(pool, engineeringRunId), engineeringRunId), task),
       expiresAt: new Date(Date.now() + config.workspaceTtlMs),
 
       installScanners: config.installScanners,

@@ -4,6 +4,8 @@ import { listGuidance, recordGuidance } from "@windkeel/factory/runs";
 import { getEngineeringRun, getEngineeringTask } from "@windkeel/factory/repositories";
 import { getRepository } from "@windkeel/factory/repositories";
 import type { RunCommandPort } from "./handlers.js";
+import { fixReviewFeedback } from "../review-fix.js";
+import { transact } from "./transact.js";
 
 export const GITHUB_ISSUE_SOURCE = "github_issue";
 
@@ -50,6 +52,21 @@ export function apiControl(deps: ControlDeps): RunCommandPort {
 
     async enqueue(engineeringRunId) {
       return deps.control.startRun(engineeringRunId);
+    },
+
+    async fix(engineeringRunId, actor, actorPrincipalId, notes) {
+      const result = await transact(deps.pool, (tx) =>
+        fixReviewFeedback(
+          { db: tx, control: deps.control, github: deps.github },
+          { engineeringRunId },
+          { actor, actorPrincipalId, notes, via: "api" },
+        ),
+      );
+      if (result.outcome.kind !== "started") {
+        return { outcome: "refused", reason: result.outcome.reason, code: result.outcome.code };
+      }
+      await result.afterCommit();
+      return { outcome: "fixing", followUpRunId: result.outcome.engineeringRunId };
     },
   };
 }

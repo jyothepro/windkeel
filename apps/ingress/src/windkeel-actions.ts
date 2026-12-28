@@ -22,9 +22,11 @@ import {
   type WorkflowBacking,
 } from "@windkeel/factory/workflow";
 import type { WorkflowProvider } from "@windkeel/factory/workflow";
-import type { ActionContext, ActionResult, AuthorizedCommand, IngressActions } from "./actions.js";
+import type { ActionContext, ActionResult, AuthorizedCommand, AuthorizedFix, IngressActions } from "./actions.js";
+import { fixReviewFeedback } from "./review-fix.js";
+import { recordReviewFeedback } from "@windkeel/factory/runs";
 import { GITHUB_INTAKE_SOURCE } from "./handler.js";
-import type { Intent } from "./interpret.js";
+import type { Intent, ReviewFeedbackFacts } from "./interpret.js";
 
 export interface RunEnqueuer extends RunControl, PullRequestSignaller {
   startRun(engineeringRunId: string): Promise<{ enqueued: boolean }>;
@@ -202,6 +204,7 @@ export function windkeelActions(deps: WindkeelActionsDeps): IngressActions {
       context: ActionContext,
     ): Promise<ActionResult> {
 
+      const recorded = await recordFeedback(context, intent.pullNumber, intent.feedback);
       const outcome = await suggestFromReview(context.db, {
         repositoryId: context.repositoryId,
         pullNumber: intent.pullNumber,
@@ -209,10 +212,41 @@ export function windkeelActions(deps: WindkeelActionsDeps): IngressActions {
         feedback: intent.feedback,
       });
       if (outcome.kind === "ignored") {
+        if (recorded.kind === "recorded") {
+          await recordIntent(context, "pr_review:recorded");
+          return;
+        }
         await context.ignore(outcome.reason);
         return;
       }
       await recordIntent(context, "pr_review:suggested");
     },
+
+    async pullRequestFix(intent: AuthorizedFix, context: ActionContext): Promise<ActionResult> {
+      if (intent.feedback) await recordFeedback(context, intent.pullNumber, intent.feedback);
+      const result = await fixReviewFeedback(
+        { db: context.db, control: deps.enqueue, github: deps.github },
+        { repositoryId: context.repositoryId, pullNumber: intent.pullNumber },
+        { actor: intent.actor, notes: intent.notes, via: "github", replyOnRefusal: true },
+      );
+      await recordIntent(context, `pr_fix:${result.outcome.kind}`);
+      return result.afterCommit;
+    },
   };
+}
+
+function recordFeedback(context: ActionContext, pullNumber: number, feedback: ReviewFeedbackFacts) {
+  const key = feedback.commentId !== null ? `comment:${feedback.commentId}` : `review:${feedback.reviewId ?? context.deliveryId}`;
+  return recordReviewFeedback(context.db, {
+    repositoryId: context.repositoryId,
+    pullNumber,
+    kind: feedback.kind,
+    key,
+    author: feedback.author,
+    body: feedback.body,
+    path: feedback.path,
+    line: feedback.line,
+    url: feedback.url,
+    state: feedback.state,
+  });
 }

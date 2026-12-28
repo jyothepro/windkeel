@@ -12,6 +12,8 @@ import {
 } from "../../repositories.js";
 import { provisionWorkspace } from "../../workspace-service.js";
 import { resolveRepositoryTarget } from "../repository-target.js";
+import { runBranchFor } from "../branch.js";
+import { hardenedGit } from "../../../sandbox/git-hardening.js";
 import { gitCredentialsFor } from "./candidate-capture.js";
 import { acquireWorkspaceHandle } from "./attach-workspace.js";
 import { installSecretsFor } from "./install-secrets.js";
@@ -96,6 +98,18 @@ export function createProvisioningHandler(deps: StageDeps): StageHandler {
       const customerKey = maker.keySource === "customer";
 
       const target = await resolveRepositoryTarget(pool, context.engineeringRunId, config.repository);
+      const followUp = (await getEngineeringRun(pool, context.engineeringRunId))?.followUp ?? null;
+      if (followUp && !followUp.baseSha) {
+        return {
+          kind: "transition",
+          to: "FAILED",
+          reason:
+            `follow-up of run ${followUp.followsRunId}: the earlier run recorded no base commit, so the ` +
+            "pull request could not be verified from its base (ADR-0043 §3)",
+          stopReason: "error",
+        };
+      }
+      const startAt = followUp ? runBranchFor(followUp.branchRunId, gateTask) : target.baseRevision;
       const gitCredentials = await gitCredentialsFor(deps, context.engineeringRunId);
       const installSecrets = await installSecretsFor(deps, context.engineeringRunId);
       const environment = await environmentFor(deps, context.engineeringRunId, "maker");
@@ -106,7 +120,7 @@ export function createProvisioningHandler(deps: StageDeps): StageHandler {
         engineeringRunId: context.engineeringRunId,
         role: "maker",
         repository: target.url,
-        baseSha: target.baseRevision,
+        baseSha: startAt,
         expiresAt: new Date(Date.now() + config.workspaceTtlMs),
         ...(gitCredentials ? { gitCredentials } : {}),
         ...(installSecrets ? { installSecrets } : {}),
@@ -116,6 +130,22 @@ export function createProvisioningHandler(deps: StageDeps): StageHandler {
         ...(harnessInstall ? { harnessInstall } : {}),
       });
       registry.put(workspace.id, handle);
+      if (followUp?.baseSha) {
+        const descends = await hardenedGit((cmd, opts) => handle.exec(cmd, opts), ["merge-base", "--is-ancestor", followUp.baseSha, "HEAD"], {
+          cwd: handle.checkoutPath,
+        });
+        if (descends.status !== 0) {
+          return {
+            kind: "transition",
+            to: "FAILED",
+            reason:
+              `follow-up of run ${followUp.followsRunId}: ${startAt} no longer descends from the base ` +
+              `${followUp.baseSha} it was verified against (was it rebased or force-pushed?)`,
+            stopReason: "error",
+          };
+        }
+        await updateWorkspace(pool, workspace.id, { baseSha: followUp.baseSha });
+      }
       await requestBuildAfter(deps, context.engineeringRunId, "maker", provisioned);
 
       if (!customerKey) await handle.applyCredentialBrokerRules(maker.route.credentialRules);

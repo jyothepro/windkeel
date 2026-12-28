@@ -52,6 +52,15 @@ export type Intent =
       pullNumber: number;
       feedback: ReviewFeedbackFacts;
     }
+  | {
+      kind: "pr_fix";
+      repository: RepositoryFacts;
+      pullNumber: number;
+      actor: string;
+      authorAssociation: string;
+      notes: string | null;
+      feedback: ReviewFeedbackFacts | null;
+    }
   | { kind: "ignore"; reason: string };
 
 export interface ReviewFeedbackFacts {
@@ -109,6 +118,7 @@ interface RawPayload {
     state?: string;
     user?: { login?: string; type?: string };
     html_url?: string;
+    author_association?: string;
   };
   pull_request?: {
     number?: number;
@@ -140,6 +150,14 @@ export function parseCommand(body: string): { command: CommandName } | { unknown
   const word = match[1].toLowerCase();
   const command = COMMANDS.find((c) => c === word);
   return command ? { command } : { unknown: word };
+}
+
+export function parseFixCommand(body: string): { notes: string | null } | null {
+  const text = body.replace(/\r\n?/g, "\n").trim();
+  const match = /^\/(?:windkeel|orqon)\s+fix(?:[ \t]+([^\n]*))?(?:\n([\s\S]*))?$/i.exec(text);
+  if (!match) return null;
+  const notes = [match[1] ?? "", match[2] ?? ""].join("\n").trim();
+  return { notes: notes === "" ? null : notes };
 }
 
 export function interpret(event: string, payload: unknown): Intent {
@@ -220,9 +238,24 @@ function interpretIssueComment(
     return { kind: "ignore", reason: "issue_comment event carried no issue number" };
   }
   if (raw.issue?.pull_request !== undefined) {
+    const fix = parseFixCommand(raw.comment?.body ?? "");
+    if (!fix) {
+      return {
+        kind: "ignore",
+        reason: "only /windkeel fix is read on a pull request; other commands are read on the issue (ADR-0009 §3, ADR-0043)",
+      };
+    }
+    if (isBot(raw.comment?.user) || isBot(raw.sender)) return { kind: "ignore", reason: "/windkeel fix from a bot is not acted on" };
+    const fixer = raw.comment?.user?.login ?? (actor === "unknown" ? undefined : actor);
+    if (!fixer) return { kind: "ignore", reason: "comment carried no author" };
     return {
-      kind: "ignore",
-      reason: "commands are read on the issue, not the pull request (ADR-0009 §3)",
+      kind: "pr_fix",
+      repository,
+      pullNumber: issueNumber,
+      actor: fixer,
+      authorAssociation: raw.comment?.author_association ?? "NONE",
+      notes: fix.notes,
+      feedback: null,
     };
   }
 
@@ -303,20 +336,28 @@ function interpretReview(raw: RawPayload, repository: RepositoryFacts): Intent {
   }
   const author = review.user?.login ?? raw.sender?.login;
   if (!author) return { kind: "ignore", reason: "review carried no author" };
-  return {
-    kind: "pr_review",
-    repository,
-    pullNumber,
-    feedback: {
-      kind: "review",
-      reviewId: review.id,
-      commentId: null,
-      author,
-      body,
-      state,
-      ...(review.html_url ? { url: review.html_url } : {}),
-    },
+  const feedback: ReviewFeedbackFacts = {
+    kind: "review",
+    reviewId: review.id,
+    commentId: null,
+    author,
+    body,
+    state,
+    ...(review.html_url ? { url: review.html_url } : {}),
   };
+  const fix = state === "changes_requested" ? parseFixCommand(body) : null;
+  if (fix) {
+    return {
+      kind: "pr_fix",
+      repository,
+      pullNumber,
+      actor: author,
+      authorAssociation: review.author_association ?? "NONE",
+      notes: null,
+      feedback: fix.notes ? { ...feedback, body: fix.notes } : null,
+    };
+  }
+  return { kind: "pr_review", repository, pullNumber, feedback };
 }
 
 function interpretReviewComment(raw: RawPayload, repository: RepositoryFacts): Intent {

@@ -326,14 +326,17 @@ test("the signature is still enforced on review events", { skip }, async () => {
   });
 });
 
-test("WINDKEEL_KNOWLEDGE=off learns nothing from reviews", { skip }, async () => {
+test("WINDKEEL_KNOWLEDGE=off learns nothing from reviews, but still keeps the feedback for /windkeel fix", { skip }, async () => {
   await withSchema(async ({ pool, repository }) => {
     const previous = process.env.WINDKEEL_KNOWLEDGE;
     process.env.WINDKEEL_KNOWLEDGE = "off";
     try {
       const response = await handleWebhook(request(reviewPayload({ repository })), { secret: SECRET, pool, actions });
-      assert.equal(response.body.intent, "ignore");
-      assert.match(response.body.reason, /knowledge is off/);
+      assert.equal(response.body.intent, "pr_review");
+      const { rows } = await pool.query("select intent from intake_delivery");
+      assert.equal(rows[0].intent, "pr_review:recorded");
+      const kept = await pool.query("select author, feedback_key from review_feedback");
+      assert.deepEqual(kept.rows, [{ author: "alice", feedback_key: "review:501" }]);
     } finally {
       if (previous === undefined) delete process.env.WINDKEEL_KNOWLEDGE;
       else process.env.WINDKEEL_KNOWLEDGE = previous;

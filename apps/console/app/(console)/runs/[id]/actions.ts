@@ -6,6 +6,7 @@ import {
   approveRun,
   cancelRun,
   createRun,
+  fixRun,
   handBackRun,
   loadModelPicker,
   mergeRun,
@@ -54,6 +55,10 @@ export async function runAgainWith(runId: string, taskId: string, form: FormData
   const picked = modelsFromForm(form, await loadModelPicker(), { rerun: true });
   if ("problem" in picked) return { ok: false, code: "invalid_models", message: picked.problem };
   return command(runId, () => createRun(taskId, picked.models ?? undefined));
+}
+
+export async function fixReview(runId: string, notes: string): Promise<CommandResult> {
+  return command(runId, () => fixRun(runId, notes.trim() || undefined));
 }
 
 export async function takeOver(runId: string): Promise<CommandResult> {

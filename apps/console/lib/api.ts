@@ -55,6 +55,7 @@ export {
   takeoverEnabled,
   createTask,
   createRun,
+  fixRun,
   getMergeEligibility,
   mergeRun,
   getMerging,

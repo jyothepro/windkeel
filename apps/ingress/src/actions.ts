@@ -14,6 +14,8 @@ export type ActionResult = AfterCommit | void;
 
 export type AuthorizedCommand = Extract<Intent, { kind: "command" }> & { permission: string };
 
+export type AuthorizedFix = Extract<Intent, { kind: "pr_fix" }> & { permission: string };
+
 export interface IngressActions {
   createTask(
     intent: Extract<Intent, { kind: "create_task" }>,
@@ -33,6 +35,10 @@ export interface IngressActions {
   ): Promise<ActionResult>;
   pullRequestReview(
     intent: Extract<Intent, { kind: "pr_review" }>,
+    context: ActionContext,
+  ): Promise<ActionResult>;
+  pullRequestFix(
+    intent: AuthorizedFix,
     context: ActionContext,
   ): Promise<ActionResult>;
 }
@@ -61,5 +67,6 @@ export function recordingActions(): IngressActions & { recorded: RecordedAction[
     command: record,
     pullRequestClosed: record,
     pullRequestReview: record,
+    pullRequestFix: record,
   };
 }
