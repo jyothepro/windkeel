@@ -1,5 +1,6 @@
-import type { CommandAck, GuidanceAnchorInput, WindkeelApi, RunEvent, RunSummary, SelfView } from "../client/api.js";
+import type { CommandAck, GuidanceAnchorInput, WindkeelApi, RunEvent, RunSummary } from "../client/api.js";
 import { ApiError, adviceFor } from "../client/api.js";
+import { describeSelf } from "./describe-self.js";
 
 export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [--task <uuid>] [--limit <n>] [--json]
       List runs on a deployed factory, newest first. Needs "windkeel login", or
@@ -71,6 +72,7 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
                [--criteria <file>] [--risk low|medium|high] [--spend-cap <usd>]
                [--wall-clock <seconds>] [--maker-model <model>] [--checker-model <model>]
                [--playbook <slug>] [--attach <file>[,<file>…]]
+               [--split auto|propose|never]
       Create a task and start its run (also spelled "windkeel task create"). Acceptance
       criteria are extracted from the description exactly as the GitHub label path does;
       a description with none takes the generation-then-approval route. --criteria
@@ -83,7 +85,11 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
       list"): its instructions go to the maker and its checks and criteria are added to
       verification, never in place of the task's own. --attach gives the maker files to
       work from (screenshots, mockups, logs): up to 10, 4 MB each. The verifier does not
-      see them, so anything that must be true still belongs in the criteria.
+      see them, so anything that must be true still belongs in the criteria. --split says
+      whether Windkeel may propose sub-tasks: auto (the default) only for a big task,
+      propose whatever the size, never for one run. A proposed split waits for "windkeel
+      approve"; each sub-task then gets its own run and pull request, and may change only
+      the paths it owns.
 
   windkeel playbook list [--json]
   windkeel playbook show <slug-or-id> [--json]
@@ -559,6 +565,7 @@ export interface SubmitSpec {
   models?: { maker?: string; checker?: string };
   playbook?: string;
   attach?: Array<{ name: string; bytes: Uint8Array }>;
+  split?: string;
 }
 
 export async function submitCommand(api: WindkeelApi, io: RemoteIo, spec: SubmitSpec): Promise<number> {
@@ -607,64 +614,6 @@ export async function whoamiCommand(
   for (const line of describeSelf(identity, api)) io.out(line);
   io.out(`database  ${health.database}`);
   return health.ok ? 0 : 1;
-}
-
-const ORG_SOURCE = { flag: "--org", env: "WINDKEEL_ORG", file: "windkeel org use" } as const;
-
-export function describeSelf(
-  self: SelfView,
-  context: Pick<WindkeelApi, "baseUrl" | "org" | "source"> | null = null,
-): string[] {
-  const lines: string[] = [];
-  const p = self.principal;
-  if (p) {
-    const login = p.githubLogin ? ` (@${p.githubLogin})` : "";
-    lines.push(`principal ${show(p.displayName ?? p.githubLogin ?? p.id)}${login}  [${p.kind}]`);
-  }
-  if (self.account) lines.push(`account   ${self.account.name}  (${self.account.id})`);
-  if (self.token) {
-    const scope = self.token.organizationId ? `org ${self.token.organizationId} only` : "every org you are in";
-    lines.push(`token     ${self.token.name}  ${self.token.permissions.join(", ")}  (${scope})`);
-  } else if (self.via === "bootstrap") {
-    lines.push("token     WINDKEEL_API_TOKEN  (the deployment's break-glass operator token; prefer a personal one)");
-  } else if (self.token === null) {
-    lines.push("token     —  (a session, not an API token)");
-  }
-  if (self.organizations) {
-    if (self.organizations.length === 0) lines.push("orgs      —  (not a member of any organization)");
-    for (const [index, org] of self.organizations.entries()) {
-      const effective = effectiveIn(self, org);
-      const current = context?.org && (context.org === org.id || context.org === org.name) ? "  *" : "";
-      lines.push(
-        `${index === 0 ? "orgs      " : "          "}${org.name}  (${org.id})  ${org.role}  ` +
-          `can: ${effective.length ? effective.join(", ") : "nothing"}${current}`,
-      );
-    }
-  }
-  if (context?.org) {
-    const from = context.source?.orgSource ? `  (from ${ORG_SOURCE[context.source.orgSource]})` : "";
-    lines.push(`org       ${context.org}${from}`);
-  }
-  if (context?.source) {
-    lines.push(
-      context.source.tokenSource === "env"
-        ? "source    WINDKEEL_API_TOKEN, from the environment"
-        : context.source.tokenSource === "file"
-          ? `source    ${context.source.credentialsPath}`
-          : "source    passed in by the caller",
-    );
-  }
-  if (context?.baseUrl) lines.push(`api       ${context.baseUrl}`);
-  lines.push(`subject   ${self.subject}`);
-  if (!self.principal) lines.push(`scopes    ${self.scopes.join(", ")}`);
-  return lines;
-}
-
-function effectiveIn(self: SelfView, org: { id: string; permissions: string[] }): string[] {
-  const token = self.token;
-  if (!token) return org.permissions;
-  if (token.organizationId && token.organizationId !== org.id) return [];
-  return org.permissions.filter((permission) => token.permissions.includes(permission));
 }
 
 async function reportAck(

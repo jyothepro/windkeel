@@ -408,6 +408,8 @@ export class WindkeelApi {
     playbook?: string;
 
     attachments?: string[];
+
+    split?: string;
   }) {
     return this.post<CommandAck>("/v1/tasks", spec);
   }

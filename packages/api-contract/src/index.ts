@@ -62,6 +62,7 @@ export type {
   RepositoryGrant,
   Role,
   RunDiff,
+  SplitPlan,
   RunReport,
   Schedule,
   ScheduleInput,

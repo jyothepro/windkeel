@@ -135,6 +135,7 @@ async function callTool(api: WindkeelApi, name: string, args: Record<string, unk
         description: String(args["description"]),
         ...(args["riskLevel"] ? { riskLevel: String(args["riskLevel"]) } : {}),
         ...(args["playbook"] ? { playbook: String(args["playbook"]) } : {}),
+        ...(args["split"] ? { split: String(args["split"]) } : {}),
       });
     case "windkeel_approve":
       return api.approve(runId());

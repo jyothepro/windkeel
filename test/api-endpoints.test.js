@@ -638,6 +638,21 @@ test("a task's caps reach its run, and an uncapped or nonsense cap is refused", 
   });
 });
 
+test("split is auto unless the task says so; a pair session is never split", { skip }, async () => {
+  await withApi(async ({ call, pool }) => {
+    const file = (body) => call("POST", "/v1/tasks", { body: { repositoryId: REPO_ID, title: "t", description: "d", ...body } });
+    for (const [body, mode] of [[{}, "auto"], [{ split: "propose" }, "propose"], [{ split: "never" }, "never"]]) {
+      const created = await file(body);
+      assert.equal(created.status, 202, JSON.stringify(created.body));
+      const { rows } = await pool.query("select split_mode from engineering_task where id = $1", [created.body.taskId]);
+      assert.equal(rows[0].split_mode, mode);
+    }
+    const refused = await file({ split: "yes" });
+    assert.equal(refused.status, 400);
+    assert.equal(refused.body.code, "invalid_field");
+  });
+});
+
 test("a hand-over that fails is a 503 naming the run, and POST /v1/runs retries it", { skip }, async () => {
   let fail = true;
   const enqueued = [];

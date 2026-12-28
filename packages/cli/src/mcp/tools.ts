@@ -117,6 +117,12 @@ export const TOOLS: readonly ToolDefinition[] = [
           description:
             "Optional playbook slug, e.g. dependency-upgrade or test-writing: adds instructions for the maker and checks and criteria to verification. It never replaces the task's own criteria.",
         },
+        split: {
+          type: "string",
+          enum: ["auto", "propose", "never"],
+          description:
+            "Whether Windkeel may propose splitting the task into sub-tasks that run side by side. auto (the default) only for a big task, propose whatever the size, never for one run. A person approves a proposed split before anything runs.",
+        },
       },
       required: ["repositoryId", "title", "description"],
     },

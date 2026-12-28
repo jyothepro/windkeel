@@ -75,16 +75,23 @@ export function needsGeneration(criteria: Criterion[]): boolean {
 }
 
 export function criteriaGateway(policy: ModelPolicy): ModelGateway {
+  return modelGatewayFor(policy, "criteria");
+}
+
+export function modelGatewayFor(policy: ModelPolicy, purpose: "criteria" | "split"): ModelGateway {
+  const what = purpose === "criteria" ? "criteria generation" : "splitting a task";
   if (!policy.maker?.vendor && !policy.maker?.model) {
     throw new MakerIdentityRequiredError(
-      "criteria generation needs ModelPolicy.maker set explicitly; the factory knows the maker (ADR-0010 §3)",
+      `${what} needs ModelPolicy.maker set explicitly; the factory knows the maker (ADR-0010 §3)`,
     );
   }
   const author: Author = { login: "windkeel-factory", kind: "unknown" };
-  const gateway = selectGateway(policy, author, "criteria");
+  const gateway = selectGateway(policy, author, purpose);
   if (!gateway) {
     throw new NoIndependentProviderError(
-      "no model endpoint is configured to generate acceptance criteria",
+      purpose === "criteria"
+        ? "no model endpoint is configured to generate acceptance criteria"
+        : "no model endpoint is configured to plan a split",
     );
   }
   return gateway;
@@ -268,7 +275,7 @@ export function approvalExpiredComment(deadlineSeconds: number): string {
   ].join("\n");
 }
 
-function hours(seconds: number): string {
+export function hours(seconds: number): string {
   const total = Math.round(seconds / 3600);
   if (total % 24 === 0 && total >= 24) {
     const days = total / 24;
@@ -277,7 +284,7 @@ function hours(seconds: number): string {
   return `${total} hour${total === 1 ? "" : "s"}`;
 }
 
-function formatDeadline(at: Date): string {
+export function formatDeadline(at: Date): string {
   return `${at.toISOString().slice(0, 16).replace("T", " ")} UTC`;
 }
 

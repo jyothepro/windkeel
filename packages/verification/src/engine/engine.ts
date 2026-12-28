@@ -17,6 +17,7 @@ import { sha256 } from "../evidence/hashes.js";
 import { incompleteStages } from "../evidence/incomplete.js";
 import { computeVerdict, verdictFile } from "../evidence/verdict.js";
 import { NO_CHECKS_SUMMARY, checkConfigEvidence, noChecksDiscovered, runChecks } from "../stages/checks.js";
+import { runOwnedPaths } from "../stages/owned-paths.js";
 import { runToolInstalls } from "../stages/environment.js";
 import { runSecurity } from "../stages/security.js";
 import { scannerAssets } from "../stages/scanner-assets.js";
@@ -70,6 +71,17 @@ async function verify(request: VerificationRequest): Promise<VerificationResult>
   if (configRun) {
     evidence.push(configRun.evidence);
     bindTranscript(configRun.evidence, configRun.transcriptPath, configRun.transcript);
+  }
+
+  if (request.ownedPaths) {
+    const owned = await runOwnedPaths(execEnv, `ev-${String(evidence.length + 1).padStart(2, "0")}`, runner, {
+      repo,
+      baseSha: subject.base_sha,
+      headSha: subject.head_sha,
+      ownedPaths: request.ownedPaths,
+    });
+    evidence.push(owned.evidence);
+    bindTranscript(owned.evidence, owned.transcriptPath, owned.transcript);
   }
 
   if (request.toolInstalls?.length) {
@@ -177,6 +189,7 @@ async function verify(request: VerificationRequest): Promise<VerificationResult>
     hashes_ref: "hashes.json",
     evidence_dir: "evidence/",
     ...(request.playbook ? { playbook: manifestPlaybook(request.playbook, resolved, config) } : {}),
+    ...(request.ownedPaths ? { owned_paths: [...request.ownedPaths] } : {}),
   };
   writeJson(out, "manifest.json", manifest);
 

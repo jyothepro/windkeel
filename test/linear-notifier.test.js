@@ -197,6 +197,18 @@ test("criteria approval: the comment asks for approval", async () => {
   assert.match(requests[0].body.variables.input.body, /needs them approved/);
 });
 
+test("a proposed split: the comment asks for the split, and later says it started", async () => {
+  const ask = async (state, planState) => {
+    const http = recordingFetch();
+    const notifier = createLinearNotifier({ pool: fakePool(), tokenSource: tokens(), fetch: http.fetch, consoleUrl: () => undefined, log: () => {} });
+    const splitPlan = { state: planState, runId: RUN_ID, slices: [{}, {}] };
+    await notifier.notify({ ...task, splitPlan }, run(), { transitionId: T1, state, reason: null, terminal: false });
+    return http.requests[0].body.variables.input.body;
+  };
+  assert.match(await ask("WAITING_FOR_APPROVAL", "proposed"), /needs the split approved/);
+  assert.match(await ask("CANCELLED", "approved"), /split this into 2 sub-tasks/);
+});
+
 test("the seam's `started` outcome posts nothing on Linear (the intake owns the start comment) (#307)", async () => {
   const { requests, logs } = await notify({ kind: "started", state: "CLASSIFYING", reason: "started", terminal: false });
   assert.equal(requests.length, 0);

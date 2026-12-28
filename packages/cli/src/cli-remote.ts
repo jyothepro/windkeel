@@ -579,6 +579,11 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
           .split(",")
           .filter(Boolean)
           .map((path) => ({ name: basename(path), bytes: readFileSync(path) }));
+        const split = stringFlag(args, "split");
+        if (split !== undefined && !["auto", "propose", "never"].includes(split)) {
+          process.stderr.write(`--split must be auto, propose or never (got ${split})\n`);
+          return 2;
+        }
         return await submitCommand(api, consoleIo, {
           repo,
           title,
@@ -588,6 +593,7 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
           ...(wallClock !== undefined ? { wallClockCapSeconds: Number(wallClock) } : {}),
           ...(stringFlag(args, "playbook") ? { playbook: stringFlag(args, "playbook")! } : {}),
           ...(attach.length ? { attach } : {}),
+          ...(split !== undefined ? { split } : {}),
           ...(stringFlag(args, "maker-model") || stringFlag(args, "checker-model")
             ? {
                 models: {

@@ -1,3 +1,4 @@
+import { normalizeOwnedPath, overlapBetween } from "@windkeel/verification/owned-paths.js";
 import {
   batchRails,
   DEFAULT_BATCH_MAX_ITEMS,
@@ -37,6 +38,8 @@ export interface NormalisedBatch {
   batchSpendCapUsd: number | null;
   stopOnFailureRatio: number | null;
   items: Array<{ repositoryId: string; spec: BatchItemSpec }>;
+
+  parentTaskId?: string;
 }
 
 export function batchMaxItems(env: Record<string, string | undefined> = process.env): number {
@@ -60,6 +63,24 @@ function criteriaList(name: string, value: unknown): string[] | undefined {
     throw new BatchError(`${name} must be a list of non-empty strings`, "invalid_field", 400);
   }
   return value.map((c: string) => c.trim().replace(/\s+/g, " "));
+}
+
+function pathList(name: string, value: unknown): string[] | undefined {
+  if (value === undefined) return undefined;
+  if (!Array.isArray(value) || value.length === 0 || value.some((p) => typeof p !== "string")) {
+    throw new BatchError(`${name} must be a non-empty list of paths`, "invalid_field", 400);
+  }
+  return value.map((raw: string) => {
+    const path = normalizeOwnedPath(raw);
+    if (!path) {
+      throw new BatchError(
+        `${name}: ${JSON.stringify(raw)} is not a path in the repository (relative, no wildcards; end a directory with /)`,
+        "invalid_field",
+        400,
+      );
+    }
+    return path;
+  });
 }
 
 export function normaliseBatchInput(input: BatchInput, maxItems = batchMaxItems()): NormalisedBatch {
@@ -129,8 +150,18 @@ export function normaliseBatchInput(input: BatchInput, maxItems = batchMaxItems(
       };
       const own = criteriaList(`items[${i}].criteria`, item["criteria"]);
       if (own) spec.criteria = own;
+      const paths = pathList(`items[${i}].paths`, item["paths"]);
+      if (paths) spec.ownedPaths = paths;
       return { repositoryId, spec };
     });
+    const clash = overlapBetween(items.map((item) => item.spec.ownedPaths ?? []));
+    if (clash) {
+      throw new BatchError(
+        `items[${clash.left}] and items[${clash.right}] both own ${clash.path}; no path may belong to two items`,
+        "overlapping_paths",
+        422,
+      );
+    }
   } else {
     if (input.items !== undefined || input.repositoryId !== undefined) {
       throw new BatchError("a multi_repo batch takes repositories, not repositoryId or items", "invalid_field", 400);

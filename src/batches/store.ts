@@ -5,6 +5,8 @@ import type { RiskLevel } from "../factory/rails.js";
 import type { RunState } from "../factory/run-state-machine.js";
 import { isUuid } from "../factory/tenancy.js";
 import { clampLimit, decodeCursor, paginate, type Page } from "../factory/api-queries.js";
+import type { TaskModelOverride } from "../factory/model-policy.js";
+import type { PlaybookSnapshot } from "../factory/playbooks.js";
 import { withTransaction } from "../factory/db/transaction.js";
 import type { NormalisedBatch } from "./batch-input.js";
 import {
@@ -31,6 +33,11 @@ export interface BatchTemplate {
 
   spendCapUsd?: number;
   wallClockCapSeconds?: number;
+
+  modelOverride?: TaskModelOverride;
+  playbook?: PlaybookSnapshot;
+
+  approvedCriteria?: { generatedBy: string; approvedAt: string; approvedBy: string };
 }
 
 export interface Batch {
@@ -46,6 +53,7 @@ export interface Batch {
   status: BatchStatus;
   stopReason: BatchStopReasonValue | null;
   createdByPrincipalId: string | null;
+  parentTaskId: string | null;
   completedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
@@ -55,6 +63,7 @@ export interface BatchItemSpec {
   title?: string;
   description?: string;
   criteria?: string[];
+  ownedPaths?: string[];
 }
 
 export interface BatchItem {
@@ -97,6 +106,9 @@ export function rowToBatch(row: Record<string, unknown>): Batch {
       criteria: template.criteria ?? [],
       ...(template.spendCapUsd !== undefined ? { spendCapUsd: template.spendCapUsd } : {}),
       ...(template.wallClockCapSeconds !== undefined ? { wallClockCapSeconds: template.wallClockCapSeconds } : {}),
+      ...(template.modelOverride ? { modelOverride: template.modelOverride } : {}),
+      ...(template.playbook ? { playbook: template.playbook } : {}),
+      ...(template.approvedCriteria ? { approvedCriteria: template.approvedCriteria } : {}),
     },
     maxConcurrency: Number(row["max_concurrency"]),
     batchSpendCapUsd: num(row["batch_spend_cap_usd"]),
@@ -104,6 +116,7 @@ export function rowToBatch(row: Record<string, unknown>): Batch {
     status: row["status"] as BatchStatus,
     stopReason: (row["stop_reason"] as BatchStopReasonValue | null) ?? null,
     createdByPrincipalId: (row["created_by_principal_id"] as string | null) ?? null,
+    parentTaskId: (row["parent_task_id"] as string | null | undefined) ?? null,
     completedAt: (row["completed_at"] as Date | null) ?? null,
     createdAt: row["created_at"] as Date,
     updatedAt: row["updated_at"] as Date,
@@ -156,8 +169,8 @@ export async function insertBatch(
   const { rows } = await db.query(
     `insert into batch
        (organization_id, kind, title, description, template, max_concurrency, batch_spend_cap_usd,
-        stop_on_failure_ratio, created_by_principal_id)
-     values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9)
+        stop_on_failure_ratio, created_by_principal_id, parent_task_id)
+     values ($1, $2, $3, $4, $5::jsonb, $6, $7, $8, $9, $10)
      returning *`,
     [
       organizationId,
@@ -169,6 +182,7 @@ export async function insertBatch(
       batch.batchSpendCapUsd,
       batch.stopOnFailureRatio,
       createdByPrincipalId,
+      batch.parentTaskId ?? null,
     ],
   );
   const created = rowToBatch(rows[0]);

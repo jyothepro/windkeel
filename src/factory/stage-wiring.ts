@@ -291,6 +291,7 @@ export function buildStageDeps(
         maker: { vendor: config.makerVendor, model: config.makerModel },
       },
       approvalDeadlineSeconds: config.approvalDeadlineSeconds,
+      ...(config.taskSplit !== undefined ? { taskSplit: config.taskSplit } : {}),
     },
     runModels: (engineeringRunId) => readRunModelConfig(pool, engineeringRunId),
     ...(takeoverEnabled()

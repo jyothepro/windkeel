@@ -4,7 +4,7 @@ export type Vendor = string;
 
 export type { ModelProvider } from "./catalog.js";
 
-export type Purpose = "review" | "mapping" | "criteria";
+export type Purpose = "review" | "mapping" | "criteria" | "split";
 
 export interface ModelRequest {
   system: string;
@@ -55,6 +55,7 @@ export interface ModelPolicy {
         review?: string | undefined;
         mapping?: string | undefined;
         criteria?: string | undefined;
+        split?: string | undefined;
       }
     | undefined;
   maker?: MakerIdentity | undefined;

@@ -4,6 +4,7 @@ import { type RiskLevel, runRails } from "./rails.js";
 import type { TaskModelOverride } from "./model-policy.js";
 import type { PlaybookSnapshot } from "./playbooks.js";
 import type { RunFollowUp } from "./stores/run-store.js";
+import type { SplitMode } from "./task-split.js";
 import {
   type EngineeringRun,
   type EngineeringTask,
@@ -41,6 +42,10 @@ export interface TaskSpec {
   modelOverride?: TaskModelOverride | null;
 
   playbook?: PlaybookSnapshot | null;
+
+  splitMode?: SplitMode;
+
+  ownedPaths?: string[] | null;
 }
 
 export async function createTaskAndRun(
@@ -56,6 +61,8 @@ export async function createTaskAndRun(
     ...(spec.createdByPrincipalId ? { createdByPrincipalId: spec.createdByPrincipalId } : {}),
     ...(spec.modelOverride ? { modelOverride: spec.modelOverride } : {}),
     ...(spec.playbook ? { playbook: spec.playbook } : {}),
+    ...(spec.splitMode ? { splitMode: spec.splitMode } : {}),
+    ...(spec.ownedPaths ? { ownedPaths: spec.ownedPaths } : {}),
     repositoryId: spec.repositoryId,
     sourceType: spec.sourceType,
     sourceReference: spec.sourceReference,

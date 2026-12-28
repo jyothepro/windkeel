@@ -14,6 +14,7 @@ import type { RiskLevel } from "../factory/rails.js";
 import type { EngineeringRun } from "../factory/repositories.js";
 import type { RunState } from "../factory/run-state-machine.js";
 import { getSystemActor } from "../factory/tenancy.js";
+import { splitNotice } from "../factory/task-split.js";
 import { isVerified, verdictLine, VERIFYING_TEXT, type RunVerdict } from "../intake/verdict.js";
 import {
   adfDoc,
@@ -301,6 +302,8 @@ export interface OutcomeCommentInput {
   prUrl: string | null;
 
   verdict?: RunVerdict | null;
+
+  split?: string | null;
 }
 
 function verifyingMarker(runId: string): string {
@@ -344,6 +347,10 @@ export function jiraOutcomeComment(input: OutcomeCommentInput) {
       }
       break;
     case "WAITING_FOR_APPROVAL":
+      if (input.split) {
+        paragraphs.push(adfParagraph(adfStrong("Windkeel is waiting for approval."), adfText(` ${input.split}.`)));
+        break;
+      }
       paragraphs.push(
         adfParagraph(
           adfStrong("Windkeel is waiting for approval."),
@@ -352,6 +359,10 @@ export function jiraOutcomeComment(input: OutcomeCommentInput) {
       );
       break;
     case "CANCELLED":
+      if (input.split) {
+        paragraphs.push(adfParagraph(adfStrong("Windkeel split this task."), adfText(` ${input.split}.`)));
+        break;
+      }
       paragraphs.push(adfParagraph(adfStrong("Windkeel's run was cancelled."), adfText(summary ? ` ${summary}` : "")));
       break;
     default:
@@ -438,6 +449,7 @@ export function createJiraNotifier(deps: JiraNotifierDeps): SourceNotifier {
                   runId: run.id,
                   transitionId: outcome.transitionId,
                   state: outcome.state,
+                  split: splitNotice(task, run.id, outcome.state),
                   reason: outcome.reason,
                   runUrl,
                   prUrl,

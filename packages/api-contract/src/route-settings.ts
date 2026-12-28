@@ -34,6 +34,7 @@ export const BatchItem = z.object({
   state: z.enum(["pending", "dispatched", "skipped"]),
   skipReason: z.string().nullable(),
   title: z.string().nullable(),
+  ownedPaths: z.array(z.string()).nullable(),
   taskId: id.nullable(),
   runId: id.nullable(),
   runStatus: z.string().nullable(),
@@ -48,6 +49,7 @@ export const BatchItem = z.object({
 export const Batch = BatchViewSchema.extend({
   template: jsonObject,
   createdByPrincipalId: id.nullable(),
+  parentTaskId: id.nullable(),
   updatedAt: iso,
   progress: BatchProgressSchema,
 });

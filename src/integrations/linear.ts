@@ -5,6 +5,7 @@ import { getRepository, pullRequestUrl } from "../factory/repository-entity.js";
 import { defaultLog, describeError, redactSecrets, type IntakeLog } from "../factory/log.js";
 import { registerSourceNotifier, type NotifiedTask, type RunOutcome, type SourceNotifier } from "../intake/notifiers.js";
 import { isVerified, verdictLine, VERIFYING_TEXT } from "../intake/verdict.js";
+import { splitNotice } from "../factory/task-split.js";
 import { resolveConnection } from "./connections.js";
 import { ProviderUnauthorized } from "./errors.js";
 import { withProviderToken, type ProviderTokenSource } from "./token-source.js";
@@ -200,11 +201,12 @@ function linearSourceContextOf(task: NotifiedTask): LinearSourceContext | null {
 
 function outcomeCommentBody(
   outcome: RunOutcome,
-  facts: { runId: string; consoleUrl: string | undefined; pullRequestUrl: string | null },
+  facts: { runId: string; consoleUrl: string | undefined; pullRequestUrl: string | null; split: string | null },
 ): string | null {
   const link = runLink(facts.runId, facts.consoleUrl);
   if (outcome.kind === "progress") return `${VERIFYING_TEXT} · ${link}`;
   if (outcome.kind === "started") return null;
+  if (facts.split) return `${facts.split} · ${link}`;
   const reason = outcome.reason ? redactSecrets(outcome.reason).slice(0, 500) : null;
   const verdict = outcome.verdict !== undefined ? verdictLine(outcome.verdict) : null;
   switch (outcome.state) {
@@ -256,7 +258,12 @@ export function createLinearNotifier(deps: LinearNotifierDeps): SourceNotifier {
           const repository = await getRepository(deps.pool, task.repositoryId);
           if (repository) prUrl = pullRequestUrl(repository, run.prNumber);
         }
-        const body = outcomeCommentBody(outcome, { runId: run.id, consoleUrl: consoleUrl(), pullRequestUrl: prUrl });
+        const body = outcomeCommentBody(outcome, {
+          runId: run.id,
+          consoleUrl: consoleUrl(),
+          pullRequestUrl: prUrl,
+          split: splitNotice(task, run.id, outcome.state),
+        });
         if (!body) return;
         const result = await linearCommentCreate(deps, {
           installationId: connection.installationId,

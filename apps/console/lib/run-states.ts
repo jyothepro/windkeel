@@ -98,7 +98,7 @@ const GUIDABLE: ReadonlySet<RunState> = new Set(["IMPLEMENTING", "REPAIRING", "V
 export function guidanceClosedReason(state: RunState): string | null {
   if (GUIDABLE.has(state)) return null;
   if (TERMINAL_STATES.has(state)) return "This run has ended. Start a new run to try again.";
-  if (state === "WAITING_FOR_APPROVAL") return "No session is listening yet — the run is waiting for its criteria to be approved.";
+  if (state === "WAITING_FOR_APPROVAL") return "No session is listening yet — the run is waiting for approval.";
   if (state === "HUMAN_EDITING") return "You have the workspace. Windkeel reads nothing until you submit or hand back.";
   return "No session is listening right now. Guidance opens while the run is implementing, verifying or repairing.";
 }

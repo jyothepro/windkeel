@@ -30,7 +30,7 @@ export interface BatchInput {
   description: string;
 
   repositoryId?: string;
-  items?: Array<{ title: string; description: string; criteria?: string[] }>;
+  items?: Array<{ title: string; description: string; criteria?: string[]; paths?: string[] }>;
 
   repositories?: string[];
   criteria?: string[];
@@ -83,6 +83,7 @@ export interface BatchItemView {
   state: "pending" | "dispatched" | "skipped";
   skipReason: string | null;
   title: string | null;
+  ownedPaths?: string[] | null;
   taskId: string | null;
   runId: string | null;
   runStatus: string | null;

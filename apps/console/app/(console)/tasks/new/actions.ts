@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { ApiError, createTask, loadModelPicker } from "../../../../lib/api.ts";
 import { attachmentIdsFromForm } from "../../../../lib/attachments.ts";
+import { splitChoice } from "../../../../lib/split.ts";
 import { modelsFromForm } from "../../../../lib/model-picker.ts";
 
 export type FileTaskState = { error: string | null; field: "change" | "repository" | "link" | "model" | null };
@@ -22,6 +23,7 @@ export async function fileTask(_prev: FileTaskState, form: FormData): Promise<Fi
   const repositoryId = String(form.get("repositoryId") ?? "");
   const risk = String(form.get("riskLevel") ?? "medium");
   const mode = form.get("mode");
+  const split = splitChoice(form.get("split"));
   const playbook = String(form.get("playbook") ?? "").trim();
 
   if (!change) return { field: "change", error: "Say what should change. Windkeel takes its criteria from this." };
@@ -41,6 +43,7 @@ export async function fileTask(_prev: FileTaskState, form: FormData): Promise<Fi
       riskLevel: RISK.has(risk) ? (risk as "low" | "medium" | "high") : undefined,
       ...(picked.models ? { models: picked.models } : {}),
       ...(mode === "pair" || mode === "autonomous" ? { mode } : {}),
+      ...(split && !(mode === "pair" && split === "propose") ? { split } : {}),
       ...(playbook ? { playbook } : {}),
       ...(attachments.length ? { attachments } : {}),
     });

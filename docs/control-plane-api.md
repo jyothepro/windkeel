@@ -235,7 +235,7 @@ again" for something already done would make it mean nothing.
 
 | | |
 |---|---|
-| `POST /v1/tasks` | `{ repositoryId, title, description, riskLevel?, spendCapUsd?, wallClockCapSeconds?, models?, mode?, playbook?, attachments? }` — writes the task and its run, and hands the run to the workflow. `models` is the task's layer of [model policy](#model-policy). `mode` is `autonomous` or `pair` ([take over](#take-over-hand-back-submit), behind `WINDKEEL_TAKEOVER`). `playbook` is a slug or id ([playbooks.md](playbooks.md)), snapshotted onto the task; `404 unknown_playbook` when there is none. `attachments` is up to 10 ids from the row below; `422 attachment_unavailable` when one is unknown, already used or over a day old. Optional `Idempotency-Key` header, below. |
+| `POST /v1/tasks` | `{ repositoryId, title, description, riskLevel?, spendCapUsd?, wallClockCapSeconds?, models?, mode?, playbook?, attachments?, split? }` — writes the task and its run, and hands the run to the workflow. `models` is the task's layer of [model policy](#model-policy). `mode` is `autonomous` or `pair` ([take over](#take-over-hand-back-submit), behind `WINDKEEL_TAKEOVER`). `playbook` is a slug or id ([playbooks.md](playbooks.md)), snapshotted onto the task; `404 unknown_playbook` when there is none. `attachments` is up to 10 ids from the row below; `422 attachment_unavailable` when one is unknown, already used or over a day old. `split` is `auto`, `propose` or `never` ([batches.md](batches.md#splits-the-planner-proposes)); `propose` is refused with `mode: "pair"`. Optional `Idempotency-Key` header, below. |
 | `POST /v1/tasks/attachments?name=…` | The file's raw bytes as the body, up to 4 MB, sent as `application/octet-stream` — **`201`** with `{ attachment }`. Attach it by passing its id to `POST /v1/tasks`; the type is read from the bytes. The maker sees it and the verifier does not ([ADR-0045](adr/0045-task-attachments-are-part-of-the-request-and-reach-only-the-maker.md)). |
 | `POST /v1/runs` | `{ taskId, spendCapUsd?, wallClockCapSeconds?, models? }` — refused `409` while any run of that task is live, except one still in `CREATED`, which is handed over again rather than duplicated (not when `models` is given: that run would not be this request's). `models` is *Run again with…*: see [model policy](#model-policy). `409 attachments_expired` when the task's files are gone. |
 | `POST /v1/runs/{id}/approve` | Same mechanism as `/windkeel approve`. |
@@ -515,7 +515,7 @@ model is in [batches.md](batches.md).
 
 | | Permission | Body ⇒ answer |
 |---|---|---|
-| `POST /v1/batches` | `batches.manage` | `{ kind: "fanout" \| "multi_repo", title, description, repositoryId? + items?: [{ title, description, criteria? }], repositories?: [id], criteria?: [text], riskLevel?, maxConcurrency? (1–50, default 3), batchSpendCapUsd? (default 100), uncappedConfirmed?, stopOnFailureRatio? (0–1], spendCapUsd?, wallClockCapSeconds? }` ⇒ `202 { accepted, batchId, started, batch, items }`. Optional `Idempotency-Key`. |
+| `POST /v1/batches` | `batches.manage` | `{ kind: "fanout" \| "multi_repo", title, description, repositoryId? + items?: [{ title, description, criteria?, paths? }], repositories?: [id], criteria?: [text], riskLevel?, maxConcurrency? (1–50, default 3), batchSpendCapUsd? (default 100), uncappedConfirmed?, stopOnFailureRatio? (0–1], spendCapUsd?, wallClockCapSeconds? }` ⇒ `202 { accepted, batchId, started, batch, items }`. Optional `Idempotency-Key`. |
 | `GET /v1/batches` | `runs.read` | `?status=` `?cursor=` `?limit=` ⇒ a page of batches, each with `progress` |
 | `GET /v1/batches/{id}` | `runs.read` | `{ batch, items }` — `progress`: counts by child state (`byStatus`), `verdicts`, `succeeded`, `failed`, `active`, `pending`, `skipped`, `totalCostUsd` (= SUM of the children's `engineering_run.cost`), `reservedUsd`, `remainingBudgetUsd`; each item with its run, verdict, cost and pull request |
 | `POST /v1/batches/{id}/pause` · `/resume` · `/cancel` | `batches.manage` | `202 { batch, items }`; `cancel` also answers `cancelled: [{ runId, outcome }]` — every child still working, cancelled through the ordinary run-cancel path (a child whose verified pull request waits on a reviewer is left alone) |
@@ -527,6 +527,7 @@ model is in [batches.md](batches.md).
 | `422 too_many_items` | More than `WINDKEEL_BATCH_MAX_ITEMS` (default 200); answers `maxItems` |
 | `422 repository_not_granted` | A repository the organization holds no grant on; answers `ungranted: [id]` |
 | `422 uncapped_batch` | `batchSpendCapUsd: null` without `uncappedConfirmed: true` (ADR-0011's rule, for the batch) |
+| `422 overlapping_paths` | Two fanout items own the same path, or one owns a directory holding the other's |
 | `422 invalid_concurrency` | `maxConcurrency` not a whole number from 1 to 50 |
 | `409 invalid_batch_state` | Pausing what is not running, resuming what is not paused, cancelling what has settled |
 

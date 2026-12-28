@@ -11,7 +11,8 @@ import {
   writeCredentials,
 } from "../client/credentials.js";
 import type { RemoteIo } from "./remote.js";
-import { describeSelf, printRefusal } from "./remote.js";
+import { describeSelf } from "./describe-self.js";
+import { printRefusal } from "./remote.js";
 
 export interface AuthDeps {
   env?: NodeJS.ProcessEnv;

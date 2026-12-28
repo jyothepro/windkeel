@@ -1,5 +1,6 @@
 import type { Criterion, EvidenceItem, Finding, MappingFile } from "../evidence/format.js";
 import type { VerdictComputation } from "../evidence/verdict.js";
+import { OWNED_PATHS_EVIDENCE_TYPE } from "../owned-paths.js";
 import { checkCouldNotRun } from "../stages/checks.js";
 
 export interface RepairPacket {
@@ -88,8 +89,18 @@ export function buildRepairPacket(
     "mapping.json",
   ];
 
+  const outside = failedCheckEvidence
+    .filter((e) => e.type === OWNED_PATHS_EVIDENCE_TYPE && !checkCouldNotRun(e))
+    .flatMap((e) => (e.findings ?? []).flatMap((f) => (f.location ? [f.location] : [])));
+  const ownedPathsCheck = OWNED_PATHS_EVIDENCE_TYPE.replace(/_result$/, "");
+
   const focus = [
-    ...failedChecks.map(
+    ...(outside.length
+      ? [
+          `put these files back exactly as they are on the base revision, and make the change only inside the paths this sub-task owns: ${outside.join(", ")}`,
+        ]
+      : []),
+    ...failedChecks.filter((c) => c.check !== ownedPathsCheck).map(
       (c) => `make \`${c.check}\` exit 0${c.command ? ` (\`${c.command}\`)` : ""}${c.transcript ? ` — see ${c.transcript}` : ""}`,
     ),
     ...failedCriteria.map((c) => `demonstrate ${c.id}${c.text ? `: ${c.text}` : ""} — ${c.reason}`),

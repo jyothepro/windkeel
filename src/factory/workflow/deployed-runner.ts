@@ -37,7 +37,7 @@ async function buildAndPublish(): Promise<StageRunner> {
     onPool: attachDatabasePool,
     log: deployedLog,
   });
-  registerStageHandlers(provider, deps);
+  registerStageHandlers(provider, { ...deps, startRun: (runId) => provider.startRun(runId) });
   registerDeploymentNotifiers({
     pool: deps.pool,
     env: process.env,

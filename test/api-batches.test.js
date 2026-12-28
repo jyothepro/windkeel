@@ -124,6 +124,35 @@ test("a fanout batch: one repository, caller-supplied sub-tasks with their own c
   });
 });
 
+test("a fanout item that owns paths: normalised, kept on its task, shown on the batch and the run", { skip }, async () => {
+  await withApi(async ({ call, pool }) => {
+    const body = (paths) => ({
+      kind: "fanout",
+      title: "Split",
+      description: "x",
+      repositoryId: REPOS[0],
+      items: paths.map((p, i) => ({ title: `part ${i}`, description: "do it", criteria: ["done"], ...(p ? { paths: p } : {}) })),
+    });
+    const created = await call("POST", "/v1/batches", BOOTSTRAP, body([["./src/a/**", "README.md"], ["src/b/"], null]));
+    assert.equal(created.status, 202, JSON.stringify(created.body));
+    assert.deepEqual(created.body.items.map((i) => i.ownedPaths), [["src/a/", "README.md"], ["src/b/"], null]);
+    const { rows } = await pool.query("select owned_paths from engineering_task order by source_reference");
+    assert.deepEqual(rows.map((r) => r.owned_paths), [["src/a/", "README.md"], ["src/b/"], null]);
+    const run = await call("GET", `/v1/runs/${created.body.items[0].runId}`, BOOTSTRAP);
+    assert.deepEqual(run.body.report.ownedPaths, ["src/a/", "README.md"]);
+    assert.match(run.body.rendered, /Owns\s+src\/a\/, README\.md/);
+
+    const clash = await call("POST", "/v1/batches", BOOTSTRAP, body([["src/"], ["src/b/x.ts"]]));
+    assert.equal(clash.status, 422);
+    assert.equal(clash.body.code, "overlapping_paths");
+    for (const bad of [["../x"], ["src/*.ts"], [], "src/", [1]]) {
+      const refused = await call("POST", "/v1/batches", BOOTSTRAP, body([bad]));
+      assert.equal(refused.status, 400, JSON.stringify(bad));
+      assert.equal(refused.body.code, "invalid_field");
+    }
+  });
+});
+
 test("refusals: no items, too many, ungranted, uncapped without confirmation, bad concurrency", { skip }, async () => {
   await withApi(async ({ call, pool }) => {
     const refused = async (body, status, code) => {

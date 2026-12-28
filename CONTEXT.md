@@ -33,6 +33,8 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
 - **Playbook** — an organization's versioned template for a kind of work: maker instructions, extra criteria,
   verifier requirements that can only strengthen (ADR-0033).
 - **Batch** — a group of ordinary tasks (fan-out or multi-repo) paced under concurrency and spend limits; never a gate (ADR-0036).
+- **Split** — a model's proposal to run one big task as a batch of sub-tasks that own disjoint paths; a person approves it (ADR-0047).
+- **Owned paths** — the only files a task may change, when it has such a list; the verifier blocks a diff that leaves it (ADR-0046).
 - **Account → organization → principal** — tenancy. An account owns repositories and billing; organizations
   are granted repositories; a principal is a person, service or token holder acting in an organization (ADR-0024).
   **Role** = a set of permissions (built-in or account-defined, ADR-0030).

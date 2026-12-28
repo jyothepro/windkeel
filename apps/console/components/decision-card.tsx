@@ -90,7 +90,7 @@ export function DecisionCard({
         return (
           <button key={action} type="button" className={cls} aria-busy={pending} disabled={pending} onClick={() => perform("approve")}>
             {pending ? <span className="oq-spinner" aria-hidden="true" /> : null}
-            Approve criteria
+            {decision.approveLabel ?? "Approve criteria"}
           </button>
         );
       case "open_pull_request":

@@ -36,7 +36,7 @@ export function nextAction(run: RunFacts): string {
   const pr = run.prNumber ? ` #${run.prNumber}` : "";
   switch (run.state) {
     case "WAITING_FOR_APPROVAL":
-      return "Approve the criteria before work starts";
+      return "Needs your approval before work starts";
     case "BLOCKED":
       return "Stopped — read why, then unblock or cancel";
     case "HUMAN_EDITING":
@@ -65,7 +65,7 @@ export function nextAction(run: RunFacts): string {
       if (run.prMergedAt) return `Done — pull request${pr} merged`;
       return run.finalVerdict === "warn" ? "Done — verified with warnings" : "Done";
     case "CANCELLED":
-      return "Cancelled";
+      return run.stopReason === "split" ? "Split into sub-tasks" : "Cancelled";
     case "FAILED":
       return "Failed — see what went wrong";
     case "MAX_REPAIR_ATTEMPTS_REACHED":
@@ -94,6 +94,7 @@ export interface Decision {
   primary: DecisionAction | null;
   secondary: DecisionAction | null;
   also?: DecisionAction[];
+  approveLabel?: string;
 }
 
 export interface TakeoverFacts {
@@ -110,6 +111,7 @@ export interface DecisionFacts extends RunFacts {
   stopReasonText: string | null;
   hasPullRequest: boolean;
   merge?: MergeFacts | null;
+  split?: { count: number; totalSpendCapUsd: number; criteriaWrittenByModel: boolean } | null;
 }
 
 export function decisionFor(run: DecisionFacts, takeover?: TakeoverFacts): Decision {
@@ -153,6 +155,18 @@ function baseDecision(run: DecisionFacts): Decision {
   const criteria = `${run.criteriaCount} ${run.criteriaCount === 1 ? "criterion" : "criteria"}`;
   switch (run.state) {
     case "WAITING_FOR_APPROVAL":
+      if (run.split) {
+        return {
+          needed: true,
+          needs: `Approve the split into ${run.split.count} sub-tasks`,
+          why: `This task looks big enough to do in parts, side by side.${run.split.criteriaWrittenByModel ? " A model also wrote the acceptance criteria, because the task stated none." : ""}`,
+          recommended: "Read the parts under Sub-tasks. Approve if each could be merged on its own; cancel if they depend on each other.",
+          consequence: `Approving starts a run for each part, with $${run.split.totalSpendCapUsd} as the most they can spend together. If you cancel, running it again does it whole.`,
+          primary: "approve",
+          approveLabel: "Approve split",
+          secondary: "cancel",
+        };
+      }
       return {
         needed: true,
         needs: `Approve the ${criteria} this run will be judged against`,
@@ -254,6 +268,17 @@ function baseDecision(run: DecisionFacts): Decision {
         secondary: null,
       };
     case "CANCELLED":
+      if (run.stopReason === "split") {
+        return {
+          needed: false,
+          needs: "Nothing needed here",
+          why: `This task was split${run.split ? ` into ${run.split.count} sub-tasks` : ""}. Each has its own run and pull request.`,
+          recommended: "Follow them from Sub-tasks.",
+          consequence: null,
+          primary: null,
+          secondary: null,
+        };
+      }
       return {
         needed: false,
         needs: "Nothing needed",

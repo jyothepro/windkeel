@@ -26,6 +26,7 @@ import {
   RateLimitedError,
   RefusedOperationError,
   type Repository,
+  type RepositoryListing,
   type RepositoryRef,
   type UpdateCheckRunInput,
   assertSameRepositoryHead,
@@ -43,6 +44,7 @@ export type FakeGitHubMethod =
   | "createPullRequest"
   | "getPullRequest"
   | "getBranchHead"
+  | "listFiles"
   | "listPullRequests"
   | "listPullRequestCommits"
   | "createCheckRun"
@@ -66,6 +68,7 @@ export type GitHubCallRecord =
   | { type: "createPullRequest"; input: CreatePullRequestInput }
   | { type: "getPullRequest"; repository: RepositoryRef; pullNumber: number }
   | { type: "getBranchHead"; repository: RepositoryRef; branch: string }
+  | { type: "listFiles"; repository: RepositoryRef; ref: string }
   | { type: "listPullRequests"; input: ListPullRequestsInput }
   | { type: "listPullRequestCommits"; repository: RepositoryRef; pullNumber: number }
   | { type: "createCheckRun"; input: CreateCheckRunInput }
@@ -117,6 +120,7 @@ export interface FakeRepositorySeed {
   readonly issues?: readonly FakeIssueSeed[];
   readonly pullRequests?: readonly FakePullRequestSeed[];
   readonly branches?: Readonly<Record<string, string>>;
+  readonly files?: Readonly<Record<string, readonly string[]>>;
   readonly collaborators?: Readonly<Record<string, { permission: string; roleName?: string | null }>>;
 }
 
@@ -189,6 +193,7 @@ interface StoredRepository {
   pullRequests: Map<number, StoredPullRequest>;
   checkRuns: Map<number, StoredCheckRun>;
   branches: Map<string, string>;
+  files: Map<string, readonly string[]>;
   collaborators: Map<string, CollaboratorPermission>;
 }
 
@@ -229,6 +234,7 @@ export class FakeGitHubClient implements GitHubClient {
       pullRequests: new Map(),
       checkRuns: new Map(),
       branches: new Map(Object.entries(seed.branches ?? {})),
+      files: new Map(Object.entries(seed.files ?? {})),
       collaborators: new Map(
         Object.entries(seed.collaborators ?? {}).map(([login, value]) => [
           login.toLowerCase(),
@@ -471,6 +477,16 @@ export class FakeGitHubClient implements GitHubClient {
     const stored = this.requireRepository(repository);
     this.requirePermission(repository, stored, "contents", "read");
     return this.branchHead(repository, stored, branch);
+  }
+
+  async listFiles(repository: RepositoryRef, ref: string): Promise<RepositoryListing> {
+    this.calls.push({ type: "listFiles", repository, ref });
+    this.maybeFail("listFiles", `${repositoryPath(repository)}@${ref} files`);
+    const stored = this.requireRepository(repository);
+    this.requirePermission(repository, stored, "contents", "read");
+    const paths = stored.files.get(ref);
+    if (!paths) throw new NotFoundError(`${repositoryPath(repository)}@${ref} files`);
+    return { paths: [...paths], truncated: false };
   }
 
   private branchHead(repository: RepositoryRef, stored: StoredRepository, branch: string): string | null {

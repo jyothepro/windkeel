@@ -7,6 +7,7 @@ import { appendTranscript } from "../../../../lib/dictation.ts";
 import { ModelPickerFields } from "../../../../components/model-picker.tsx";
 import { PlaybookPicker } from "../../../../components/playbook-picker.tsx";
 import type { PlaybookOption } from "../../../../lib/playbooks.ts";
+import { SPLIT_CHOICES } from "../../../../lib/split.ts";
 import type { ModelPicker } from "../../../../lib/model-picker.ts";
 import { buildPromptLink, type PromptPrefill } from "../../../../lib/prompt-link.ts";
 import { fileTask, type FileTaskState } from "./actions.ts";
@@ -178,7 +179,7 @@ export function FileTaskForm({
       <details className="console-disclosure" open={prefill && (prefill.title || prefill.riskLevel !== "medium") ? true : undefined}>
         <summary>
           <span className="console-disclosure__title">More options</span>
-          <span className="console-meta">{picker && compact ? "Model, name, how much Windkeel does on its own" : "Name, how much Windkeel does on its own"}</span>
+          <span className="console-meta">{picker && compact ? "Model, name, how much Windkeel does on its own, splitting" : "Name, how much Windkeel does on its own, splitting"}</span>
         </summary>
         <div className="oq-stack" style={{ ["--gap" as string]: "var(--space-4)", paddingTop: "var(--space-3)" }}>
           {picker && compact ? <ModelPickerFields picker={picker} idPrefix="home" /> : null}
@@ -200,6 +201,21 @@ export function FileTaskForm({
                 </span>
               </label>
             ))}
+          </fieldset>
+          <fieldset className="console-choice" aria-describedby="split-hint">
+            <legend className="oq-field__label">Split into sub-tasks?</legend>
+            {SPLIT_CHOICES.map((c) => (
+              <label key={c.value} className="console-choice__item">
+                <input type="radio" name="split" value={c.value} defaultChecked={c.value === "auto"} />
+                <span>
+                  <span className="console-choice__label">{c.label}</span>
+                  <span className="console-choice__detail">{c.detail}</span>
+                </span>
+              </label>
+            ))}
+            <p className="oq-field__hint" id="split-hint">
+              You approve a split before anything runs. Each sub-task gets its own run and pull request. Pair mode is never split.
+            </p>
           </fieldset>
         </div>
       </details>

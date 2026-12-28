@@ -281,7 +281,7 @@ the next merge then fails as `needs_reauth` and the console asks them to connect
 
 | Comment on the issue | Effect |
 |---|---|
-| `/windkeel approve` | Approves generated acceptance criteria; the run provisions and starts work |
+| `/windkeel approve` | Approves generated acceptance criteria, and the run provisions and starts work; or approves a proposed split, and its sub-tasks start |
 | `/windkeel cancel` | Cancels the active run |
 | Removing the `windkeel` label | The same cancellation, through the same path |
 
@@ -296,7 +296,7 @@ the repository can issue one.
 | Nothing happens after labelling | The delivery's response body carries the reason. Check the App's Advanced → Recent Deliveries: `label X is not the trigger`, `… is a fork`, `the issue is closed`. |
 | 401 on every delivery | `GITHUB_WEBHOOK_SECRET` differs between the App and the ingress. |
 | Runs fail with "the App's permissions changed mid-run" | A permission was removed after installation. Re-grant it in the App's settings and re-apply the label. |
-| A run sits at `WAITING_FOR_APPROVAL` | The issue stated no criteria. Reply `/windkeel approve` or `/windkeel cancel`. |
+| A run sits at `WAITING_FOR_APPROVAL` | The issue stated no criteria, or it is big and a split was proposed. Reply `/windkeel approve` or `/windkeel cancel`. |
 | A run sits at `CREATED` | The queue never received it. Re-applying the label re-enqueues it, which is the intended repair. |
 
 `windkeel show <engineering-run-id>` prints everything above from the database alone, for a run

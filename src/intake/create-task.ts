@@ -4,11 +4,12 @@ import type { Pool, PoolClient } from "pg";
 import type { Criterion } from "@windkeel/verification/evidence/format.js";
 import { extractCriteria } from "@windkeel/verification/stages/intent.js";
 import type { RiskLevel } from "../factory/rails.js";
-import { listEngineeringRuns } from "../factory/repositories.js";
+import { listEngineeringRuns, updateEngineeringTask } from "../factory/repositories.js";
 import { createTaskAndRun, type RailsOptions } from "../billing/admitted-runs.js";
 import { organizationHoldsGrant, taskRepositoryGranted } from "../factory/tenancy.js";
 import type { TaskModelOverride } from "../factory/model-policy.js";
 import type { PlaybookSnapshot } from "../factory/playbooks.js";
+import type { SplitMode } from "../factory/task-split.js";
 import { retriggerDecision } from "./relabel.js";
 import { selectTaskBySourceReference, setTaskSourceContext } from "./stores/intake-store.js";
 import { bindTaskAttachments } from "../factory/task-attachments.js";
@@ -39,6 +40,12 @@ export interface IntakeTaskInput {
   playbook?: PlaybookSnapshot | null;
 
   attachmentIds?: readonly string[];
+
+  splitMode?: SplitMode;
+
+  ownedPaths?: string[] | null;
+
+  approvedCriteria?: { generatedBy: string; approvedAt: Date; approvedBy: string };
 }
 
 export interface IntakeTaskDeps {
@@ -108,6 +115,8 @@ async function createInTransaction(
     ...(input.createdByPrincipalId ? { createdByPrincipalId: input.createdByPrincipalId } : {}),
     ...(input.modelOverride ? { modelOverride: input.modelOverride } : {}),
     ...(input.playbook ? { playbook: input.playbook } : {}),
+    ...(input.splitMode ? { splitMode: input.splitMode } : {}),
+    ...(input.ownedPaths ? { ownedPaths: input.ownedPaths } : {}),
   };
   let created;
   if (keyed) {
@@ -122,6 +131,15 @@ async function createInTransaction(
     }
   } else {
     created = await createTaskAndRun(db, spec);
+  }
+
+  if (input.approvedCriteria && criteria.length > 0) {
+    await updateEngineeringTask(db, created.task.id, {
+      criteriaProvenance: "generated",
+      criteriaGeneratedBy: input.approvedCriteria.generatedBy,
+      criteriaApprovedAt: input.approvedCriteria.approvedAt,
+      criteriaApprovedBy: input.approvedCriteria.approvedBy,
+    });
   }
 
   if (input.sourceContext !== undefined) {

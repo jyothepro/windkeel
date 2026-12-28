@@ -52,6 +52,22 @@ export const ReportedAgentRunSchema = z.object({
 });
 export type ReportedAgentRun = z.infer<typeof ReportedAgentRunSchema>;
 
+export const SplitPlanSchema = z.object({
+  state: z.enum(["proposed", "approved"]),
+  reason: z.string(),
+  generatedBy: z.string(),
+  criteriaWrittenByModel: z.boolean(),
+  slices: z.array(
+    z.object({ title: z.string(), description: z.string(), ownedPaths: z.array(z.string()), criteria: z.array(z.string()) }),
+  ),
+  totalSpendCapUsd: z.number(),
+  sliceSpendCapUsd: z.number(),
+  approvedAt: iso.nullable(),
+  approvedBy: z.string().nullable(),
+  batchId: z.string().nullable(),
+});
+export type SplitPlan = z.infer<typeof SplitPlanSchema>;
+
 export const RunReportSchema = z.object({
   engineeringRunId: z.string(),
   task: z.object({
@@ -89,6 +105,8 @@ export const RunReportSchema = z.object({
   incompleteStages: z.array(z.object({ stage: z.string(), evidenceId: z.string(), tool: z.string(), detail: z.string() })),
   signed: z.boolean().nullable(),
   pendingSignals: z.array(z.object({ kind: z.string(), receivedAt: iso })),
+  split: SplitPlanSchema.nullable().optional(),
+  ownedPaths: z.array(z.string()).nullable().optional(),
 });
 export type RunReport = z.infer<typeof RunReportSchema>;
 

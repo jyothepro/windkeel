@@ -11,7 +11,8 @@ export type StopReason =
   | "approval_expired"
   | "error"
   | "model_policy"
-  | "org_budget";
+  | "org_budget"
+  | "split";
 
 export const REPAIR_ATTEMPT_CAPS: Record<RiskLevel, number> = {
   low: 3,
@@ -138,6 +139,6 @@ export function terminalStateFor(
   reason: StopReason,
 ): "MAX_REPAIR_ATTEMPTS_REACHED" | "CANCELLED" | "FAILED" {
   if (reason === "stuck" || reason === "repair_cap") return "MAX_REPAIR_ATTEMPTS_REACHED";
-  if (reason === "approval_expired") return "CANCELLED";
+  if (reason === "approval_expired" || reason === "split") return "CANCELLED";
   return "FAILED";
 }

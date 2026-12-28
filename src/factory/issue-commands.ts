@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { TERMINAL_STATES } from "./criteria-gate.js";
 import { GITHUB_ISSUE_SOURCE, type IntakeGitHub, issueReference } from "./issue-intake.js";
 import { type EngineeringRun, getEngineeringTaskBySource, listEngineeringRuns } from "./repositories.js";
+import { splitProposalOf } from "./task-split.js";
 import type { RunSignal } from "./workflow/provider.js";
 
 type Queryable = Pool | PoolClient;
@@ -128,7 +129,8 @@ async function liveRunFor(
   repository: CommandInput["repository"],
   issueNumber: number,
 ): Promise<
-  { taskId: string; run: EngineeringRun } | { reason: string; expired: EngineeringRun | null }
+  | { taskId: string; run: EngineeringRun; split: boolean }
+  | { reason: string; expired: EngineeringRun | null; split: boolean }
 > {
   const task = await getEngineeringTaskBySource(
     db,
@@ -137,15 +139,15 @@ async function liveRunFor(
     issueReference(repository, issueNumber),
   );
   if (!task) {
-    return { reason: `no Windkeel task for ${issueReference(repository, issueNumber)}`, expired: null };
+    return { reason: `no Windkeel task for ${issueReference(repository, issueNumber)}`, expired: null, split: false };
   }
   const runs = await listEngineeringRuns(db, task.id);
   const live = runs.find((run) => !TERMINAL_STATES.has(run.status));
   if (!live) {
     const expired = runs.find((run) => run.stopReason === "approval_expired") ?? null;
-    return { reason: `every run of task ${task.id} is already terminal`, expired };
+    return { reason: `every run of task ${task.id} is already terminal`, expired, split: expired !== null && splitProposalOf(task, expired.id) !== null };
   }
-  return { taskId: task.id, run: live };
+  return { taskId: task.id, run: live, split: splitProposalOf(task, live.id) !== null };
 }
 
 export async function applyIssueCommand(
@@ -176,10 +178,12 @@ export async function applyIssueCommand(
             await deps.github.createIssueComment(
               input.repository,
               input.issueNumber,
-              "**Too late to approve** — this run was cancelled because the acceptance criteria " +
+              `**Too late to approve** — this run was cancelled because the ${found.split ? "proposed split" : "acceptance criteria"} ` +
                 "above went unapproved until the approval gate closed. Nothing was provisioned " +
                 "and nothing was spent waiting.\n\n" +
-                "Re-add the `windkeel` label to start a fresh run, and approve that one.",
+                (found.split
+                  ? "Re-add the `windkeel` label to run the task whole; a split is proposed only once."
+                  : "Re-add the `windkeel` label to start a fresh run, and approve that one."),
             );
           }
         : NOTHING,
@@ -190,7 +194,7 @@ export async function applyIssueCommand(
     return cancelResult(deps, input, found, `/windkeel cancel from ${input.actor}`);
   }
 
-  const { taskId, run } = found;
+  const { taskId, run, split } = found;
   return {
     outcome: { kind: "signalled", command: "approve", taskId, engineeringRunId: run.id },
     afterCommit: async () => {
@@ -198,8 +202,10 @@ export async function applyIssueCommand(
       await deps.github.createIssueComment(
         input.repository,
         input.issueNumber,
-        `**Approved by @${input.actor}.** Windkeel will verify the change against exactly the ` +
-          `criteria above, and nothing else.`,
+        split
+          ? `**Approved by @${input.actor}.** Windkeel will start the sub-tasks above.`
+          : `**Approved by @${input.actor}.** Windkeel will verify the change against exactly the ` +
+              `criteria above, and nothing else.`,
       );
     },
   };
