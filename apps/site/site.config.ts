@@ -7,7 +7,7 @@ export const site = {
   statusUrl: "TODO",
   contactEmail: "TODO",
   description:
-    "Windkeel turns a described piece of engineering work into a verified draft pull request. A maker agent writes the change; an independent verifier, in a fresh sandbox, decides whether it passes.",
+    "Windkeel is a software factory for your repo. Hand it a task: one agent builds it in a cloud sandbox, a second agent from another vendor checks it, and a draft pull request lands with the proof attached.",
 } as const;
 
 export function isTodo(value: string): boolean {

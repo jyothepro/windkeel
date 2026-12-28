@@ -22,7 +22,7 @@ export default function RequestAccessPage() {
           Want to start today? Windkeel Gate is source-available, free for noncommercial use, and verifies pull requests in your own CI, with your own
           model keys.
         </p>
-        <a href="/#gate-cloud" className="btn btn-secondary mt-6">
+        <a href="/#gate" className="btn btn-secondary mt-6">
           See Windkeel Gate
         </a>
       </div>

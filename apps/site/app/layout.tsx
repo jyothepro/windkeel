@@ -11,7 +11,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  title: { default: "Windkeel: independently verified agent pull requests", template: "%s · Windkeel" },
+  title: { default: "Windkeel: a staff engineer for every engineer", template: "%s · Windkeel" },
   description: site.description,
   applicationName: site.name,
   alternates: { canonical: "/" },
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     type: "website",
     siteName: site.name,
     url: site.url,
-    title: "Windkeel: independently verified agent pull requests",
+    title: "Windkeel: a staff engineer for every engineer",
     description: site.description,
   },
   twitter: { card: "summary_large_image" },

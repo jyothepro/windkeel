@@ -70,10 +70,10 @@ export function RequestAccessForm() {
           <CheckIcon className="text-pass" size={20} /> Request received
         </p>
         <p className="mt-2 text-muted">
-          Thanks. We&apos;ll write to you when there&apos;s a place for your team. In the meantime, Windkeel Gate is open
-          source and runs in your own CI.
+          Thanks. We&apos;ll write to you when there&apos;s a place for your team. In the meantime, Windkeel Gate is
+          source-available and runs in your own CI.
         </p>
-        <a href="/#gate-cloud" className="btn btn-secondary mt-6">
+        <a href="/#gate" className="btn btn-secondary mt-6">
           Read about Gate
         </a>
       </div>

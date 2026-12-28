@@ -32,10 +32,10 @@ export function HeroIllustration() {
             </div>
             <p className="rounded-lg border border-line bg-sunken px-3 py-2 text-xs leading-relaxed text-muted">
               <span className="block">
-                Maker <span className="font-medium text-fg">Codex</span>
+                Maker <span className="font-medium text-fg">GPT 6.2</span>
               </span>
               <span className="block">
-                Verifier <span className="font-medium text-fg">a different vendor</span>
+                Verifier <span className="font-medium text-fg">Opus 5.5</span>
               </span>
             </p>
           </div>

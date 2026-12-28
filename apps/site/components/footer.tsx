@@ -18,7 +18,7 @@ export function Footer() {
       <div className="container-page grid gap-10 py-12 md:grid-cols-[1fr_auto]">
         <div>
           <Wordmark />
-          <p className="mt-3 max-w-xs text-sm text-muted">Agent-written pull requests, independently verified.</p>
+          <p className="mt-3 max-w-xs text-sm text-muted">A software factory for your repo.</p>
           <p className="mt-6 text-sm text-muted">© {year} Windkeel</p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-12 sm:grid-cols-3">
