@@ -7,6 +7,7 @@ export const SECTION: Record<SettingsTab, { group: "personal" | "organization"; 
   access: { group: "organization", blurb: (org) => `The repositories ${org} can work on, and which one takes intake.` },
   models: { group: "organization", blurb: (org) => `The model keys ${org} brings, which models make and check its work, and its presets.` },
   integrations: { group: "organization", blurb: (org) => `Slack, Linear, Jira and Sentry workspaces connected to ${org}, and which repository their work goes to.` },
+  "mcp-servers": { group: "organization", blurb: (org) => `Tools of ${org}'s own that the coding agent can use while it works. The verifier never uses them.` },
   schedules: { group: "organization", blurb: () => "Work that starts itself, on a cron." },
   webhooks: { group: "organization", blurb: () => "Signed URLs any system can call to start a task, without a Windkeel token." },
   "service-principals": { group: "organization", blurb: (org) => `Identities that automations act as in ${org}, and their tokens — never a person's.` },

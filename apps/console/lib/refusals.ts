@@ -17,6 +17,7 @@ const WORDS: Record<string, string> = {
   fire_failed: "The schedule couldn't be fired. Nothing was left half-done, so it's safe to try again.",
   secrets_disabled:
     "This deployment has no WINDKEEL_SECRET_PUBLIC_KEY, so it can't store a key it can't read. An operator runs `windkeel-admin secrets keygen` and sets the public half on ingress.",
+  mcp_server_name_taken: "An MCP server with that name already exists here. Choose another name, or delete that one first.",
   label_taken: "A key with that label already exists here. Rotate it, or pick another label.",
   credential_revoked: "That key is revoked. Revoking is final: add a new one.",
   preset_name_taken: "There's already a preset with that name. Choose another, or edit that one.",

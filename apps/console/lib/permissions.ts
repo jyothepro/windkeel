@@ -108,6 +108,7 @@ export type SettingsTab =
   | "access"
   | "models"
   | "integrations"
+  | "mcp-servers"
   | "schedules"
   | "webhooks"
   | "service-principals"
@@ -131,6 +132,7 @@ export const SETTINGS_TABS: Array<{
   { tab: "access", label: "Repository access", needs: ["repositories.manage"] },
   { tab: "models", label: "Models", needs: ["models.manage", "models.read"], manage: "models.manage" },
   { tab: "integrations", label: "Integrations", needs: ["integrations.manage", "runs.read"], manage: "integrations.manage" },
+  { tab: "mcp-servers", label: "MCP servers", needs: ["integrations.manage", "runs.read"], manage: "integrations.manage" },
   { tab: "schedules", label: "Schedules", needs: ["schedules.manage", "runs.read"], manage: "schedules.manage" },
   { tab: "webhooks", label: "Webhook endpoints", needs: ["integrations.manage"], manage: "integrations.manage" },
   { tab: "service-principals", label: "Service principals", needs: ["tokens.manage"], manage: "tokens.manage" },

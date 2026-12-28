@@ -11,6 +11,7 @@ export const SECTION_ICON: Record<SettingsTab, () => React.ReactNode> = {
   access: () => <IconLock />,
   models: () => <IconCpu />,
   integrations: () => <IconPlug />,
+  "mcp-servers": () => <IconPlug />,
   schedules: () => <IconClock />,
   webhooks: () => <IconWebhook />,
   "service-principals": () => <IconBot />,

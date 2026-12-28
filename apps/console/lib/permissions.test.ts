@@ -72,10 +72,10 @@ test("presets are offered only as far as the role reaches, and default to execut
   assert.equal(DEFAULT_PRESET, "execute");
 });
 
-test("a viewer sees General, their own tokens, and integrations, schedules and knowledge read-only", () => {
+test("a viewer sees General, their own tokens, and integrations, MCP servers, schedules and knowledge read-only", () => {
   assert.deepEqual(
     visibleTabs(["runs.read"]).map((t) => t.tab),
-    ["general", "tokens", "integrations", "schedules", "knowledge"],
+    ["general", "tokens", "integrations", "mcp-servers", "schedules", "knowledge"],
   );
   assert.equal(canManage("knowledge", ["runs.read"]), false);
   assert.equal(canManage("knowledge", ["runs.read", "knowledge.manage"]), true);
@@ -83,7 +83,7 @@ test("a viewer sees General, their own tokens, and integrations, schedules and k
   assert.equal(canManage("schedules", ["runs.read"]), false);
   assert.deepEqual(
     visibleTabs(ADMIN).map((t) => t.tab),
-    ["general", "tokens", "members", "access", "models", "integrations", "schedules", "webhooks", "service-principals", "merging", "audit", "knowledge", "playbooks", "billing"],
+    ["general", "tokens", "members", "access", "models", "integrations", "mcp-servers", "schedules", "webhooks", "service-principals", "merging", "audit", "knowledge", "playbooks", "billing"],
   );
 });
 

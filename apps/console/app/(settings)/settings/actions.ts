@@ -199,6 +199,22 @@ export async function deleteWebhookEndpoint(endpointId: string): Promise<ActionR
   return inOrg((org) => core.deleteWebhook(automations, org.id, endpointId));
 }
 
+export async function addMcpServer(form: FormData): Promise<ActionResult> {
+  return inOrg((org) => core.addMcpServer(automations, org.id, form));
+}
+
+export async function replaceMcpServerToken(serverId: string, form: FormData): Promise<ActionResult> {
+  return inOrg((org) => core.replaceMcpServerToken(automations, org.id, serverId, form));
+}
+
+export async function setMcpServerEnabled(serverId: string, enabled: boolean): Promise<ActionResult> {
+  return inOrg((org) => core.setMcpServerEnabled(automations, org.id, serverId, enabled));
+}
+
+export async function deleteMcpServer(serverId: string): Promise<ActionResult> {
+  return inOrg((org) => core.deleteMcpServer(automations, org.id, serverId));
+}
+
 export async function createServicePrincipal(form: FormData): Promise<ActionResult> {
   return inOrg((org) => core.createServicePrincipal(automations, org.id, form));
 }

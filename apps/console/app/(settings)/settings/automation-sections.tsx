@@ -31,7 +31,7 @@ import {
 
 export const muted = { margin: 0 } as const;
 
-function ReadOnlyNote({ permission }: { permission: "integrations.manage" | "schedules.manage" }) {
+export function ReadOnlyNote({ permission }: { permission: "integrations.manage" | "schedules.manage" }) {
   return (
     <p className="oq-muted" style={muted}>
       Read-only: changing these needs the <strong>{PERMISSION_LABEL[permission].label}</strong> permission (<code>{permission}</code>).

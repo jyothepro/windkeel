@@ -54,6 +54,7 @@ export type {
   ScopeKind,
   RiskLevel,
   IntegrationRoute,
+  McpServer,
   Integration,
   Schedule,
   ScheduleInput,

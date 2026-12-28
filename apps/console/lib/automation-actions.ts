@@ -194,6 +194,49 @@ export function deleteWebhook(api: AutomationsApi, orgId: string, endpointId: st
   });
 }
 
+export function addMcpServer(api: AutomationsApi, orgId: string, form: FormData): Promise<ActionResult> {
+  const name = text(form, "name");
+  const url = text(form, "url");
+  const token = text(form, "token");
+  const authHeader = text(form, "authHeader");
+  if (!name) return Promise.resolve(fail("Name it after what it reaches: docs, linear, staging-db."));
+  if (!url) return Promise.resolve(fail("Give the server's URL, like https://mcp.example.com/mcp."));
+  if (authHeader && !token) return Promise.resolve(fail("You gave a header but no token to send in it."));
+  return guard(async () => {
+    await api.createMcpServer(orgId, {
+      name,
+      url,
+      repositoryId: text(form, "repositoryId") || null,
+      ...(token ? { token } : {}),
+      ...(authHeader ? { authHeader } : {}),
+    });
+    return { ok: true };
+  });
+}
+
+export function replaceMcpServerToken(api: AutomationsApi, orgId: string, serverId: string, form: FormData): Promise<ActionResult> {
+  const token = text(form, "token");
+  if (!token) return Promise.resolve(fail("Paste the new token."));
+  return guard(async () => {
+    await api.updateMcpServer(orgId, serverId, { token });
+    return { ok: true };
+  });
+}
+
+export function setMcpServerEnabled(api: AutomationsApi, orgId: string, serverId: string, enabled: boolean): Promise<ActionResult> {
+  return guard(async () => {
+    await api.updateMcpServer(orgId, serverId, { enabled });
+    return { ok: true };
+  });
+}
+
+export function deleteMcpServer(api: AutomationsApi, orgId: string, serverId: string): Promise<ActionResult> {
+  return guard(async () => {
+    await api.deleteMcpServer(orgId, serverId);
+    return { ok: true };
+  });
+}
+
 export function createServicePrincipal(api: AutomationsApi, orgId: string, form: FormData): Promise<ActionResult> {
   const name = text(form, "name");
   const role = text(form, "role") || "member";
