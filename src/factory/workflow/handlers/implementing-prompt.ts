@@ -9,6 +9,11 @@ export interface MakerPromptBrowser {
   port?: number | undefined;
 }
 
+export interface MakerPromptDesktop {
+  helper?: string | undefined;
+  startCommand?: string | undefined;
+}
+
 export function buildMakerPrompt(
   task: {
     title: string;
@@ -25,6 +30,8 @@ export function buildMakerPrompt(
   attachments: readonly SandboxAttachment[] = [],
 
   mcpServers: readonly string[] = [],
+
+  desktop?: MakerPromptDesktop,
 ): string {
   const all = [
     ...task.acceptanceCriteria,
@@ -50,6 +57,7 @@ export function buildMakerPrompt(
     "",
     "Make the change in this checkout. Run the repository's own tests before you finish.",
     ...(browser ? ["", ...browserSection(browser)] : []),
+    ...(desktop ? ["", ...desktopSection(desktop)] : []),
     ...(mcpServers.length > 0 ? ["", ...mcpSection(mcpServers)] : []),
   ].join("\n");
 }
@@ -102,5 +110,25 @@ function browserSection(browser: MakerPromptBrowser): string[] {
     "- Screenshots are for your own self-checking and are shown to people as unverified maker screenshots. " +
       "They are not verification evidence: an independent verifier checks the change afterwards. " +
       "Never commit `.windkeel/browser/`.",
+  ];
+}
+
+function desktopSection(desktop: MakerPromptDesktop): string[] {
+  const helper = desktop.helper ?? "windkeel-desktop";
+  const start = desktop.startCommand
+    ? `Start the app with \`${helper} run --look -- ${desktop.startCommand}\` (it waits for the window).`
+    : `Start the app you are changing with \`${helper} run --look -- <command...>\` (it waits for the window).`;
+  return [
+    "## Desktop",
+    "You have a virtual Linux desktop for running graphical apps and operating them with a mouse and keyboard.",
+    start,
+    `- Look with \`${helper} screenshot\`, then open the PNG it prints with your image viewing tool. Positions are pixels from the top left of that image.`,
+    `- Act with \`${helper} click 640 400\` (\`--button right\`, \`--double\`), \`drag 10 10 200 200\`, \`scroll down 3 --at 640,400\`, \`type 'some text'\`, \`key ctrl+s\`. Add \`--look\` to get a screenshot after the action.`,
+    `- \`${helper} windows\` lists open windows; \`focus <window id>\` brings one forward. \`${helper} stop\` closes the desktop.`,
+    "- Work in small steps: look, act once, look again. Do not assume an action worked.",
+    `- To keep a screenshot for people to see, give it a name: \`${helper} screenshot --name settings-saved\`. Keep only the few that show the result.`,
+    "- The internet is not reachable from the desktop.",
+    "- Kept screenshots are shown to people as unverified maker screenshots. They are not verification evidence: " +
+      "an independent verifier checks the change afterwards. Never commit `.windkeel/browser/`.",
   ];
 }

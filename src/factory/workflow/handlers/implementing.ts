@@ -2,7 +2,7 @@
 
 import { CODEX_API_KEY_PLACEHOLDER } from "../../../sandbox/credential-broker.js";
 import { recordCost } from "../../cost-ledger.js";
-import { recordBrowserUnavailable } from "../../agent-events.js";
+import { recordToolUnavailable } from "../../agent-events.js";
 import { enforceSpendAndTimeRails } from "../rails-gate.js";
 import {
   getEngineeringRun,
@@ -197,10 +197,12 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
 
     const knowledge = await makerKnowledge(deps, engineeringRunId, task);
 
-    const browser = workspace.makerBrowser;
-    if (browser?.status === "unavailable" && config.makerBrowser !== false) {
-      await recordBrowserUnavailable(pool, engineeringRunId, agentRun.id, browser.reason).catch((err: unknown) => {
-        console.warn(`browser_unavailable for run ${engineeringRunId} was not recorded: ${err instanceof Error ? err.message : String(err)}`);
+    const browser = config.makerBrowser === false ? undefined : workspace.makerBrowser;
+    const desktop = config.makerDesktop === false ? undefined : workspace.makerDesktop;
+    for (const [type, state] of [["browser_unavailable", browser], ["desktop_unavailable", desktop]] as const) {
+      if (state?.status !== "unavailable") continue;
+      await recordToolUnavailable(pool, engineeringRunId, agentRun.id, type, state.reason).catch((err: unknown) => {
+        console.warn(`${type} for run ${engineeringRunId} was not recorded: ${err instanceof Error ? err.message : String(err)}`);
       });
     }
     await noteUnavailableMcpServers(deps, engineeringRunId, agentRun.id, maker);
@@ -210,10 +212,8 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
       handle,
       route: maker,
       knowledge,
-      browser:
-        browser?.status === "installed" && config.makerBrowser !== false
-          ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port }
-          : undefined,
+      browser: browser?.status === "installed" ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port } : undefined,
+      desktop: desktop?.status === "installed" ? { helper: desktop.helper, startCommand: desktop.startCommand } : undefined,
       attachments,
     });
     if (switchedTurn) {

@@ -38,6 +38,8 @@ import {
   installMakerBrowser,
   type MakerBrowserState,
 } from "../sandbox/maker-browser/install.js";
+import { loadMakerDesktopConfig, type MakerDesktopConfig } from "../sandbox/maker-desktop/config.js";
+import { installMakerDesktop, type MakerDesktopState } from "../sandbox/maker-desktop/install.js";
 import { insertWorkspace, updateWorkspace, type NewWorkspace, type Workspace } from "./repositories.js";
 import { recordCost } from "./cost-ledger.js";
 import { selectWorkspaceCharged } from "./stores/cost-store.js";
@@ -118,6 +120,8 @@ export type ProvisionWorkspaceInput = Omit<
 
   makerBrowser?: boolean;
 
+  makerDesktop?: boolean;
+
   harnessInstall?: HarnessInstallSpec;
   otherHarnesses?: readonly HarnessInstallSpec[];
 };
@@ -146,6 +150,8 @@ export interface ProvisionedWorkspace {
   environment?: ProvisionedEnvironment;
 
   makerBrowser?: MakerBrowserState;
+
+  makerDesktop?: MakerDesktopState;
 
   harness?: HarnessInstall;
 }
@@ -177,6 +183,7 @@ export async function provisionWorkspace(
   let scannerAssetDir: string | undefined;
   let environment: ProvisionedEnvironment | undefined;
   let makerBrowser: MakerBrowserState | undefined;
+  let makerDesktop: MakerDesktopState | undefined;
   let harness: HarnessInstall | undefined;
   try {
 
@@ -250,10 +257,14 @@ export async function provisionWorkspace(
     const ecosystems = await detectEcosystems(handle);
 
     let browserConfig: MakerBrowserConfig | undefined;
+    let desktopConfig: MakerDesktopConfig | undefined;
     if (input.role === "maker") {
       await excludeMakerBrowserOutput(handle);
       if (input.makerBrowser === true) {
         browserConfig = await loadMakerBrowserConfig(handle, handle.checkoutPath).catch(() => undefined);
+      }
+      if (input.makerDesktop === true) {
+        desktopConfig = await loadMakerDesktopConfig(handle, handle.checkoutPath).catch(() => undefined);
       }
     }
     const browserOn = browserConfig?.enabled === true;
@@ -266,6 +277,7 @@ export async function provisionWorkspace(
         systemTools: input.installDeclaredTools !== false,
         scanners: input.installScanners === true,
         makerBrowser: browserOn,
+        makerDesktop: desktopConfig?.enabled === true,
         extraHosts: [
           ...(input.installSecrets ? hostsFromSecretValues(input.installSecrets.values) : []),
 
@@ -358,6 +370,15 @@ export async function provisionWorkspace(
       await updateWorkspace(pool, workspace.id, { makerBrowser });
     }
 
+    if (desktopConfig?.enabled) {
+      makerDesktop = await installMakerDesktop(handle, {
+        isolated: provider.capabilities.isolatedFilesystem,
+        startCommand: desktopConfig.startCommand,
+        screen: desktopConfig.screen,
+      });
+      await updateWorkspace(pool, workspace.id, { makerDesktop });
+    }
+
     if (credential && input.gitCredentials) {
 
       await updateWorkspace(pool, workspace.id, {
@@ -385,6 +406,7 @@ export async function provisionWorkspace(
     ...(scannerAssetDir ? { scannerAssetDir } : {}),
     ...(environment ? { environment } : {}),
     ...(makerBrowser ? { makerBrowser } : {}),
+    ...(makerDesktop ? { makerDesktop } : {}),
     ...(harness ? { harness } : {}),
   };
 }

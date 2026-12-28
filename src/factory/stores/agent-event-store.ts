@@ -28,17 +28,20 @@ export async function insertAgentEventRows(
   );
 }
 
-export async function insertBrowserUnavailableEvent(
+export type ToolUnavailableEvent = "browser_unavailable" | "desktop_unavailable";
+
+export async function insertToolUnavailableEvent(
   db: Queryable,
   engineeringRunId: string,
   agentRunId: string,
+  type: ToolUnavailableEvent,
   payload: string,
 ): Promise<void> {
   await db.query(
     `insert into agent_event (engineering_run_id, agent_run_id, ordinal, type, payload)
-     values ($1, $2, null, 'browser_unavailable', $3::jsonb)
-     on conflict (agent_run_id) where type = 'browser_unavailable' do nothing`,
-    [engineeringRunId, agentRunId, payload],
+     values ($1, $2, null, $3, $4::jsonb)
+     on conflict do nothing`,
+    [engineeringRunId, agentRunId, type, payload],
   );
 }
 

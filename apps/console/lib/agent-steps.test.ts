@@ -122,6 +122,12 @@ test("a real failure is the turn's last word only until the session carries on",
   assert.equal(resumed.ended, false);
 });
 
+test("a desktop that could not be installed is one step of the turn, with the reason", () => {
+  const [turn] = turnsOf(foldFeed([agent({ type: "desktop_unavailable", reason: "no apt-get" }, "ar-desk"), agent({ type: "started" }, "ar-desk")], true));
+  const row = turn!.rows.find((r) => r.kind === "step" && r.verb === "desktop");
+  assert.ok(row && row.kind === "step" && row.detail === "no apt-get");
+});
+
 test("#392: a maker screenshot is a row of its turn, and Windkeel's notes after the end don't reopen it", () => {
   const items = foldFeed(
     [

@@ -20,6 +20,7 @@ const GENERATED_OR_BUILT = [
   "apps/site/next-env.d.ts",
   "src/sandbox/human-workspace-server-files.ts",
   "src/sandbox/maker-browser/windkeel-browse-source.ts",
+  "src/sandbox/maker-desktop/windkeel-desktop-source.ts",
 ];
 
 

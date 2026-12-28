@@ -44,6 +44,8 @@ export interface InstallPhaseOptions {
 
   makerBrowser?: boolean | undefined;
 
+  makerDesktop?: boolean | undefined;
+
   ecosystems?: readonly Ecosystem[] | undefined;
 
   systemTools?: boolean | undefined;
@@ -68,6 +70,7 @@ export function installPhasePolicy(options: InstallPhaseOptions = {}): NetworkPo
     for (const host of MAKER_BROWSER_HOSTS) domains.add(host);
     for (const host of SYSTEM_TOOL_HOSTS) domains.add(host);
   }
+  if (options.makerDesktop === true) for (const host of SYSTEM_TOOL_HOSTS) domains.add(host);
   for (const host of options.extraHosts ?? []) domains.add(host);
 
   return { mode: "allowlist", allowedDomains: [...domains].sort() };

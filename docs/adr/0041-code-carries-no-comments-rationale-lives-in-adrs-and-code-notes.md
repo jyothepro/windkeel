@@ -37,6 +37,7 @@ browser console, and a reviewer output budget too small to finish thinking.
 - Rationale is one click away from the code instead of inline. A code note goes stale like a comment does,
   so a change that makes a note wrong updates or deletes it in the same pull request.
 - Generated files (`src/sandbox/human-workspace-server-files.ts`, `src/sandbox/maker-browser/windkeel-browse-source.ts`,
+  `src/sandbox/maker-desktop/windkeel-desktop-source.ts`,
   `apps/console/next-env.d.ts`) and build output are excluded from lint. `test/`, `bench/`, `research/`, `design/`
   and `docs/` are outside the lint scope for now.
 - Adding a rule is cheap; turning one off needs an ADR.

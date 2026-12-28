@@ -214,16 +214,18 @@ export async function recordSessionBinding(
 }
 
 function tookScreenshot(event: WorkerEvent): boolean {
-  return event.type === "command_finished" && /\bwindkeel-browse\b[^\n]*\bscreenshot\b/.test(event.command);
+  return event.type === "command_finished" && /\bwindkeel-(?:browse|desktop)\b[^\n]*\bscreenshot\b/.test(event.command);
 }
 
 async function harvestScreenshots(deps: StageDeps, engineeringRunId: string, agentRunId: string, midTurn = false): Promise<void> {
-  if (deps.config.makerBrowser === false || !deps.evidence) return;
+  const { makerBrowser, makerDesktop } = deps.config;
+  if ((makerBrowser === false && makerDesktop === false) || !deps.evidence) return;
   try {
     const maker = (await listWorkspaces(deps.pool, engineeringRunId)).find(
       (w) => w.role === "maker" && LIVE_WORKSPACE_STATUSES.has(w.status),
     );
     if (!maker) return;
+    if (makerBrowser === false && maker.makerDesktop?.status !== "installed") return;
     const handle = await acquireWorkspaceHandle(deps, maker);
     if (!handle) return;
     const harvested = await harvestMakerScreenshots(deps.pool, {
