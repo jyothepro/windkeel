@@ -7,7 +7,9 @@ import { allowLocalhostHttpFromEnv, parseBaseUrl } from "../model-endpoint-guard
 import {
   chosenCheckerIndex,
   endpointOf,
+  independenceOf,
   makerIdentityOf,
+  withIndependentCheckers,
   type KeySource,
   type RunModelChoice,
 } from "../model-policy.js";
@@ -54,7 +56,10 @@ export async function withCheckerModels<T>(
   use: (policy: ModelPolicy, info: CheckerModelsInfo) => Promise<T>,
   options: CheckerModelsOptions = {},
 ): Promise<T> {
-  const snapshot = await runModelsOf(deps, engineeringRunId);
+  const frozen = await runModelsOf(deps, engineeringRunId);
+  const dependent = frozen?.earlierMakers?.length ? independenceOf(frozen) : null;
+  if (dependent) throw new CheckerKeyError(dependent);
+  const snapshot = frozen ? withIndependentCheckers(frozen) : null;
   const operator = deps.config.checkerModels;
   if (!snapshot || snapshot.checker.every((choice) => choice.keySource === "orqon")) {
     const policy = snapshot ? checkerPolicyFromSnapshot(snapshot, operator) : operator;

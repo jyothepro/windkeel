@@ -8,6 +8,7 @@ import { FEED_START, listRunEvents, listRunEventsBefore, parseEventKinds } from 
 import { listRunChanges, runChangesHead } from "@windkeel/factory/runs";
 import { EvidenceFileNotFoundError, parseEvidenceRef } from "@windkeel/factory/execution";
 import { TERMINAL_STATES } from "@windkeel/factory/runs";
+import { modelSwitchesOf } from "./model-switch.js";
 import { takeoverFields } from "./takeover.js";
 import { type ApiDeps, type ApiResult, type Query, type Scope, badRequest, byTimeThenKind, conflict, currentCursor, notFound, numeric, ok, storageUnconfigured } from "./common.js";
 
@@ -37,6 +38,7 @@ export async function run(deps: ApiDeps, scope: Scope, runId: string): Promise<A
     terminal: TERMINAL_STATES.has(row.status),
 
     modelConfig: row.modelConfig,
+    modelSwitches: await modelSwitchesOf(deps, runId, row.status),
 
     cursor: await currentCursor(deps.pool, runId, feed.endCursor),
 

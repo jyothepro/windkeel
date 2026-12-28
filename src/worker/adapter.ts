@@ -57,6 +57,7 @@ export interface WorkerStartInput {
   workdir?: string;
   route?: WorkerModelRoute;
   harnessVersion?: string;
+  baseRevision?: string;
 }
 
 export interface WorkerSession {

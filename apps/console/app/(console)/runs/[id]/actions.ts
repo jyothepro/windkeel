@@ -13,10 +13,11 @@ import {
   openWorkspaceSession,
   sendGuidance,
   submitRun,
+  switchRunModel,
   takeoverRun,
 } from "../../../../lib/api.ts";
 import type { GuidanceAnchor } from "../../../../lib/types.ts";
-import { modelsFromForm } from "../../../../lib/model-picker.ts";
+import { modelsFromForm, switchFromForm } from "../../../../lib/model-picker.ts";
 
 export type CommandResult = { ok: true; runId?: string } | { ok: false; code: string; message: string };
 
@@ -45,6 +46,12 @@ export async function cancel(runId: string, reason: string): Promise<CommandResu
 
 export async function guide(runId: string, message: string, anchor?: GuidanceAnchor): Promise<CommandResult> {
   return command(runId, () => sendGuidance(runId, message, anchor));
+}
+
+export async function switchModel(runId: string, form: FormData): Promise<CommandResult> {
+  const picked = switchFromForm(form, await loadModelPicker());
+  if ("problem" in picked) return { ok: false, code: "invalid_models", message: picked.problem };
+  return command(runId, () => switchRunModel(runId, picked.models));
 }
 
 export async function runAgain(runId: string, taskId: string): Promise<CommandResult> {

@@ -47,6 +47,8 @@ export interface RunModelConfig {
   maker: RunModelChoice & { worker?: string; harness?: RunHarnessChoice };
 
   checker: RunModelChoice[];
+
+  earlierMakers?: Array<RunModelChoice & { worker?: string; harness?: RunHarnessChoice }>;
   resolvedAt: string;
 
   policyIds: string[];
@@ -614,14 +616,27 @@ export function makerIdentityOf(config: RunModelConfig): { vendor: string; model
 }
 
 export function chosenCheckerIndex(snapshot: RunModelConfig): number {
-  const keyless = snapshot.checker.map(endpointOf);
-  const { independent } = checkIndependence(makerIdentityOf(snapshot), keyless);
-  return independent[0] ? keyless.indexOf(independent[0].endpoint) : -1;
+  return snapshot.checker.findIndex((choice) => independentOfEveryMaker(snapshot, choice));
+}
+
+function independentOfEveryMaker(config: RunModelConfig, choice: RunModelChoice): boolean {
+  return [config.maker, ...(config.earlierMakers ?? [])].every(
+    (maker) => checkIndependence({ vendor: maker.vendor, model: maker.model }, [endpointOf(choice)]).independent.length > 0,
+  );
+}
+
+export function withIndependentCheckers(config: RunModelConfig): RunModelConfig {
+  if (!config.earlierMakers?.length) return config;
+  return { ...config, checker: config.checker.filter((choice) => independentOfEveryMaker(config, choice)) };
 }
 
 export function independenceOf(config: RunModelConfig): string | null {
-  if (config.checker.length === 0) return null;
-  return independenceReason(makerIdentityOf(config), config.checker.map(endpointOf));
+  if (config.checker.length === 0 || chosenCheckerIndex(config) >= 0) return null;
+  const checkers = config.checker.map(endpointOf);
+  const alone = independenceReason(makerIdentityOf(config), checkers);
+  if (alone) return alone;
+  const makers = [config.maker, ...(config.earlierMakers ?? [])].map((maker) => `${maker.vendor}/${maker.model}`);
+  return `no checker model is independent of every maker on this run (${makers.join(", ")}) (ADR-0010, ADR-0049)`;
 }
 
 export function independenceReason(

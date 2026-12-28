@@ -109,6 +109,7 @@ Actions: `session.signed_in` / `session.refused` / `request.ip_denied`; `token.c
 `deleted` / `accepted`; `grant.created` / `deleted`; `secret.set` / `deleted`; `model_credential.*`,
 `model_policy.*`, `model_preset.*`; `integration.*`, `integration_route.*`, `schedule.*`,
 `webhook_endpoint.*`, `merging.changed`; `run.approved`, `run.cancelled`, `run.takeover_requested`,
+`run.model_switch_requested`, `run.model_switched`,
 `run.submitted`, `run.handed_back`, `run.merge_requested`, `run.verified`, `run.verification_failed`,
 `run.merged`, `run.merge_failed`, `run.pr_closed`; `role.*`; `policy.updated`,
 `access_review.exported`, `audit.exported`, `audit.deleted`, `audit.retention_swept`. The list is
@@ -243,6 +244,7 @@ again" for something already done would make it mean nothing.
 | `POST /v1/runs/{id}/cancel` | `{ reason? }` — same mechanism as `/windkeel cancel`. |
 | `POST /v1/runs/{id}/fix` | `{ notes?, lineNotes?: [{ path, line \| null, body }] }` (at most 50 line notes, kept as review feedback) — same as `/windkeel fix` on the pull request (ADR-0043): a follow-up run starts from the PR head with the unaddressed review feedback, and pushes to the same PR once verified. `202 { engineeringRunId, supersededRunId }` (the new run); `409 not_waiting` unless the run is `WAITING_FOR_HUMAN`, `409 nothing_to_fix` with no feedback and no notes, `409 no_pull_request`. |
 | `POST /v1/runs/{id}/messages` | `{ message, anchor? }` — guidance to a live maker. Answers `queued`. `anchor` makes it a **line comment**: `{ path, line?, endLine?, excerpt?, candidateSha? }`, a repository-relative path, lines in the new version of the file (1-based, `endLine` ≥ `line`), the quoted line(s) (≤ 2000 characters) and the candidate read. The maker gets it in the same turn as other guidance, as "*actor* commented on *path* line *N*" with the quote, and is told to find the place by the quote if it has edited the file since. `400 invalid_anchor` names what is wrong. Guidance never reaches the verifier. |
+| `POST /v1/runs/{id}/model` | `{ maker, checker? }` — continue the run on another model. Answers `queued`: see [Switch a running run's model](#switch-a-running-runs-model). |
 | `POST /v1/runs/{id}/takeover`, `/submit`, `/handback`, `/workspace/session` | `runs.takeover`, behind `WINDKEEL_TAKEOVER` — see [Take over, hand back, submit](#take-over-hand-back-submit). |
 | `POST /v1/repositories/{id}/secrets` | `{ key, value, note? }` — **`200`**, see below. |
 | `POST /v1/repositories/{id}/secrets/{key}/delete` | **`200`**, or `404` if there was no such name. |
@@ -743,15 +745,14 @@ harness_unavailable`; a harness that cannot call the row's provider is `422 harn
 (Codex calls `openai`, `openrouter`, `openai-compatible`; Claude Code calls `anthropic` only). The
 same checks run at intake on the resolved pair, where a refusal fails the run with `stopReason:
 "model_policy"` rather than running it on another agent — including a harness the operator disabled
-after a policy named it. The run's snapshot freezes `maker.harness: { id, version }`; a run never
-changes harness, and a deployment that no longer registers it fails the run at its next maker stage.
+after a policy named it. The run's snapshot freezes `maker.harness: { id, version }`; only a
+[model switch](#switch-a-running-runs-model) changes it, and a deployment that no longer registers it fails the run at its next maker stage.
 
 **Run again with…** ([ADR-0029](adr/0029-windkeel-is-an-integrated-coding-assistant-and-the-verifier-stays-the-gate.md) §6).
 `POST /v1/runs` takes `models` in the same shape, checked the same way. It is the **new run's** own
 choice (`engineering_run.model_override`), laid over the task's per role at intake and frozen into
 that run's snapshot, where it shows as `source: "run"`. The task's own `models` are unchanged, and so
-is every other run. **Nothing changes the models of a run that exists**: changing them is a new run
-(ADR-0003, ADR-0011 §2, ADR-0026 §4). Because a role left out inherits the **task's** choice, the
+is every other run. Because a role left out inherits the **task's** choice, the
 console's dialog sends every role and the harness explicitly (the organization default materialized
 into them); only its labelled *Same models as this task* sends no `models`.
 
@@ -764,6 +765,24 @@ malformed model, a model whose vendor cannot be worked out — name it with `dec
 credential for another provider), `404 credential_not_found` (including another organization's),
 `409 credential_revoked`, `409 credential_invalid`, `422 harness_unavailable`, `422
 harness_incompatible`.
+
+### Switch a running run's model
+
+`POST /v1/runs/{id}/model` ([ADR-0049](adr/0049-a-person-can-switch-a-runs-maker-model-between-turns.md))
+takes `{ maker, checker? }` in the shape of a task's `models`, needs `runs.write`, and answers `202` with
+`modelSwitch` and a `note` saying when it takes effect. The provider, key and harness stay the run's own
+where the new model can use them. The current turn always finishes. While `IMPLEMENTING` the new model
+then continues before anything is verified; while `VERIFYING` or `REPAIRING` it takes the next repair,
+if one is needed. A later request replaces a waiting one.
+
+The checker must be independent of **every** model that worked on the run, so the response is
+`422 no_independent_checker` when the run's checkers share a vendor with one of them; name a `checker`
+from another vendor. Other refusals: `409 maker_not_listening`, `run_terminal`, `same_model` or
+`no_model_config`, and `422 harness_unavailable` or `harness_incompatible`.
+
+`GET /v1/runs/{id}` lists `modelSwitches`, each `pending`, `applied`, `refused` (with `reason`; the run
+kept its model), `replaced` or `unused` (the run ended first). After a switch `modelConfig.maker` is the
+new model and `modelConfig.earlierMakers` the ones before it.
 
 ### Presets
 

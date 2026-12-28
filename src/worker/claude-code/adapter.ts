@@ -280,7 +280,7 @@ export class ClaudeCodeWorkerAdapter implements WorkerAdapter {
 
     const scratchDir = await handle.mkdtemp("windkeel-claude-code-");
     await handle.writeFile(`${scratchDir}/settings.json`, `${JSON.stringify(CLAUDE_CODE_SETTINGS, null, 2)}\n`);
-    const baseRevision = await readBaseRevision(handle, egress, input.workdir);
+    const baseRevision = input.baseRevision ?? await readBaseRevision(handle, egress, input.workdir);
     const id = `claude-code-${++this.sequence}`;
     const session: WorkerSession = { id };
     const state: ClaudeCodeSessionState = {

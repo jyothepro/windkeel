@@ -72,6 +72,8 @@ export const AUDIT_ACTIONS = [
   "run.approved",
   "run.cancelled",
   "run.takeover_requested",
+  "run.model_switch_requested",
+  "run.model_switched",
   "run.submitted",
   "run.handed_back",
   "run.merge_requested",

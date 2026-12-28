@@ -297,7 +297,7 @@ test("every tool is listed with a schema, and mutations are flagged for the host
     const destructive = reply.result.tools.filter((t) => t.annotations?.destructiveHint);
     assert.deepEqual(
       destructive.map((t) => t.name).sort(),
-      ["windkeel_approve", "windkeel_cancel", "windkeel_guide"],
+      ["windkeel_approve", "windkeel_cancel", "windkeel_guide", "windkeel_switch_model"],
       "a host must be able to prompt before an agent cancels a run or approves criteria",
     );
   });

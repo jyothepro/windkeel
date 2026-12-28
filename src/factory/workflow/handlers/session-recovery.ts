@@ -6,6 +6,7 @@ import {
 } from "../../../worker/adapter.js";
 import { listWorkspaces } from "../../repositories.js";
 import type { StageOutcome } from "../provider.js";
+import { heldSession } from "../session-registry.js";
 import { saveSessionBinding } from "../session-binding.js";
 import type { MakerStageDeps, StageDeps } from "../stage-deps.js";
 import { makerWorkspaceOf } from "./maker-workspace.js";
@@ -18,14 +19,14 @@ export type Reacquired =
   | { session?: undefined; outcome: StageOutcome };
 
 export async function reacquireSession(
-  deps: Pick<MakerStageDeps, "worker" | "sessions">,
+  deps: Pick<MakerStageDeps, "pool" | "worker" | "sessions">,
   engineeringRunId: string,
   agentRunId: string,
   inFlight: SessionProgress,
   handle: SandboxHandle,
 ): Promise<Reacquired> {
   const { worker } = deps;
-  const held = deps.sessions.get(engineeringRunId)?.session;
+  const held = (await heldSession(deps, engineeringRunId))?.session;
   if (held) return { session: held };
 
   if (!worker.capabilities.reattachableSessions) {

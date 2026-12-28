@@ -12,6 +12,7 @@ import {
   listWorkspaces,
   updateAgentRun,
   updateWorkspace,
+  type AgentRun,
 } from "../../repositories.js";
 import type { StageContext, StageHandler, StageOutcome } from "../provider.js";
 import { modelCostUsd, pricingFor, type StageDeps } from "../stage-deps.js";
@@ -31,6 +32,8 @@ import { continues, endRepairLoop, ends, settleStage, type StageResult } from ".
 import { pendingHandback } from "../../human-session.js";
 import { makerTurnDestination, resumeAfterHandback } from "./human-editing.js";
 import { makerKeyFailureReason, MakerRouteError, makerRouteErrorOf, makerDepsFor, makerRouteFor, noteUnavailableMcpServers } from "../maker-route.js";
+import { latestAppliedSwitch } from "../../model-switch.js";
+import { applyPendingSwitch, startSwitchedTurn, switchWaiting } from "../model-switch-flow.js";
 import { makerKnowledge } from "../knowledge-flow.js";
 import {
   EMPTY_CHANGE_POLICY,
@@ -40,8 +43,7 @@ import {
   gitCredentialInstallerFor,
 } from "./candidate-capture.js";
 import { AttachmentsUnavailableError, placeTaskAttachments, type SandboxAttachment } from "../../task-attachments.js";
-import { buildMakerPrompt } from "./implementing-prompt.js";
-import { followUpFeedback, renderFollowUpSection } from "../../review-fix.js";
+import { coldStartPrompt } from "./cold-start-prompt.js";
 
 export { buildMakerPrompt } from "./implementing-prompt.js";
 export type { MakerPromptBrowser } from "./implementing-prompt.js";
@@ -78,21 +80,29 @@ export function createImplementingHandler(deps: StageDeps): StageHandler {
 }
 
 async function implement(stageDeps: StageDeps, context: StageContext): Promise<StageResult> {
-
-  const deps = await makerDepsFor(stageDeps, context.engineeringRunId);
-  const { pool, worker, config } = deps;
+  const { pool, config } = stageDeps;
   const engineeringRunId = context.engineeringRunId;
 
   const handback = await pendingHandback(pool, engineeringRunId);
+  const latestTurn = await latestImplementer(pool, engineeringRunId);
+  const idle = handback ? !handback.resumeAgentRunId : !latestTurn || turnRecorded(latestTurn);
+  if (idle) await applyPendingSwitch(stageDeps, engineeringRunId);
+
+  const deps = await makerDepsFor(stageDeps, engineeringRunId);
+  const { worker } = deps;
   if (handback) return resumeAfterHandback(deps, context, handback);
 
-  const priorSessions = await listAgentRuns(pool, engineeringRunId);
-  const implementer = priorSessions.find((r) => r.role === "implementer");
+  const change = await latestAppliedSwitch(pool, engineeringRunId);
+  const implementer = change && !change.agentRunId ? undefined : latestTurn;
+  const switchedTurn = change && (!change.agentRunId || change.agentRunId === implementer?.id) ? change : null;
   if (implementer?.completedAt) {
 
     await clearSessionProgress(pool, implementer.id);
 
     if (!candidateShaOf(implementer)) {
+      if (turnRecorded(implementer)) {
+        return ends({ kind: "transition", to: EMPTY_CHANGE_POLICY.runState, reason: EMPTY_CHANGE_POLICY.reason });
+      }
       return ends({
         kind: "transition",
         to: "FAILED",
@@ -194,28 +204,30 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
       });
     }
     await noteUnavailableMcpServers(deps, engineeringRunId, agentRun.id, maker);
-    const basePrompt = buildMakerPrompt(
+    const prompt = await coldStartPrompt(deps, {
+      engineeringRunId,
       task,
+      handle,
+      route: maker,
       knowledge,
-      browser?.status === "installed" && config.makerBrowser !== false
-        ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port }
-        : undefined,
+      browser:
+        browser?.status === "installed" && config.makerBrowser !== false
+          ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port }
+          : undefined,
       attachments,
-      (route.mcpServers ?? []).map((server) => server.name),
-    );
-    const followUp = (await requireRun(deps, engineeringRunId)).followUp;
-    const prompt = followUp
-      ? `${basePrompt}\n\n${renderFollowUpSection(followUp, await followUpFeedback(pool, engineeringRunId))}`
-      : basePrompt;
-    session = await worker.start({
-      prompt,
-      sandbox: handle,
-      route,
-
-      ...(deps.harnessVersion ? { harnessVersion: deps.harnessVersion } : {}),
     });
+    if (switchedTurn) {
+      session = await startSwitchedTurn(deps, { engineeringRunId, change: switchedTurn, agentRunId: agentRun.id, handle, route: maker, prompt });
+    } else {
+      session = await worker.start({
+        prompt,
+        sandbox: handle,
+        route,
 
-    await recordLaunchedSession(deps, engineeringRunId, agentRun.id, session);
+        ...(deps.harnessVersion ? { harnessVersion: deps.harnessVersion } : {}),
+      });
+      await recordLaunchedSession(deps, engineeringRunId, agentRun.id, session);
+    }
   }
 
   worker.useRoute?.(session, route);
@@ -224,10 +236,12 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
     session,
     workerType: worker.name,
     resumable: worker.capabilities.resumableSessions,
+    switchId: change?.id ?? null,
   });
 
   await recordSessionBinding(deps, engineeringRunId, session);
 
+  const mode = switchedTurn && workspace.workingBranch ? "advance" : "create";
   let preserved: Awaited<ReturnType<typeof captureCandidate>> | null = null;
 
   const poll = await pollSession(deps, context, session, agentRun.id, {
@@ -251,6 +265,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
           handle,
         ),
         storage: deps.evidence,
+        mode,
       });
     },
   });
@@ -337,6 +352,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
         handle,
       ),
       storage: deps.evidence,
+      mode,
     });
   } catch (err) {
     const unusable = makerRouteErrorOf(err);
@@ -354,7 +370,11 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
     result: { ...summary, outcome: result.outcome, candidate },
   });
 
-  if (candidate.empty) {
+  if (await switchWaiting(deps, engineeringRunId)) {
+    return continues({ kind: "poll", afterMs: 0, reason: `${maker.model} finished its turn; the run is switching models before anything is verified` });
+  }
+
+  if (candidate.empty && !candidate.candidateSha) {
     return ends({
       kind: "transition",
       to: EMPTY_CHANGE_POLICY.runState,
@@ -366,9 +386,20 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
     await makerTurnDestination(deps, engineeringRunId, "IMPLEMENTING", candidate.candidateSha, {
       kind: "transition",
       to: "VERIFYING",
-      reason: `agent session ${agentRun.id} produced candidate ${candidate.candidateSha}`,
+      reason: candidate.empty
+        ? `agent session ${agentRun.id} kept candidate ${candidate.candidateSha} unchanged`
+        : `agent session ${agentRun.id} produced candidate ${candidate.candidateSha}`,
     }),
   );
+}
+
+async function latestImplementer(pool: StageDeps["pool"], engineeringRunId: string): Promise<AgentRun | undefined> {
+  return (await listAgentRuns(pool, engineeringRunId)).filter((run) => run.role === "implementer").at(-1);
+}
+
+function turnRecorded(agentRun: AgentRun): boolean {
+  const result = agentRun.result as { candidate?: unknown } | null;
+  return agentRun.completedAt !== null && Boolean(result?.candidate);
 }
 
 function candidateShaOf(agentRun: { result: unknown }): string | null {

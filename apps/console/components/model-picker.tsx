@@ -147,7 +147,7 @@ export function ModelPickerFields({ picker, idPrefix = "pick", rerun = false }: 
         ))}
       </fieldset>
       <p className="oq-field__hint" style={{ margin: 0 }}>
-        Chosen once, when the run starts. A run's models never change after that — to try others, run it again with them.
+        Chosen when the run starts. You can switch the maker's model from the run's page while it works.
       </p>
     </div>
   );

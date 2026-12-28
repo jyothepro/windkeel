@@ -1,6 +1,6 @@
 # ADR-0011: Risk-tiered repair caps and run safety rails — spend cap, wall-clock cap, stuck detection
 
-- Status: Accepted; amended by ADR-0017, ADR-0029 (proposed), ADR-0037
+- Status: Accepted; amended by ADR-0017, ADR-0029 (proposed), ADR-0037, ADR-0049
 - Date: 2026-08-17
 
 ## Context

@@ -129,6 +129,7 @@ Leave `WINDKEEL_API_TOKEN` in your shell environment rather than in the config f
 | `windkeel_approve` | Release a run parked for approval. **Marked destructive.** |
 | `windkeel_cancel` | Stop a run. **Marked destructive.** |
 | `windkeel_guide` | Queue something to say to a working run. **Marked destructive.** |
+| `windkeel_switch_model` | Continue a working run on another model, from the next turn. **Marked destructive.** |
 | `windkeel_messages` | What has been said to a run, and whether the worker heard it. |
 | `windkeel_list_secrets` | A repository's secret *names* — never a value. |
 

@@ -5,6 +5,7 @@ import * as scheduleHandlers from "./schedules.js";
 import * as batchHandlers from "./batches.js";
 import * as modelHandlers from "./model-credentials.js";
 import * as modelPolicyHandlers from "./model-policy.js";
+import * as modelSwitchHandlers from "./model-switch.js";
 import * as takeoverHandlers from "./takeover.js";
 import * as mergeHandlers from "./merge.js";
 import * as knowledgeHandlers from "./knowledge.js";
@@ -247,6 +248,8 @@ async function dispatch(
         return await handlers.runMessages(deps, scope, params["runId"]!);
       case "sendRunMessage":
         return await handlers.sendRunMessage(deps, scope, params["runId"]!, request.body);
+      case "switchRunModel":
+        return await modelSwitchHandlers.switchRunModel(deps, scope, params["runId"]!, request.body);
       case "approveRun":
         return await handlers.approveRun(deps, scope, params["runId"]!);
       case "cancelRun":

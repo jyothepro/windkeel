@@ -93,11 +93,25 @@ export const RunReceipt = z.object({
   settled: z.boolean(),
 });
 
+export const ModelSwitchSchema = z.object({
+  id,
+  actor: z.string(),
+  state: z.enum(["pending", "applied", "refused", "replaced", "unused"]),
+  from: z.string().nullable(),
+  to: z.string(),
+  requestedAt: iso,
+  appliedAt: iso.nullable(),
+  reason: z.string().nullable(),
+});
+export type ModelSwitchView = z.infer<typeof ModelSwitchSchema>;
+export const ModelSwitchAccepted = RunCommandAccepted.extend({ modelSwitch: ModelSwitchSchema, note: z.string() });
+
 export const RunDetail = z.object({
   report: RunReportSchema,
   rendered: z.string(),
   terminal: z.boolean(),
   modelConfig: jsonObject.nullable(),
+  modelSwitches: z.array(ModelSwitchSchema),
   cursor: z.string(),
   batch: z.object({ id, title: z.string() }).nullable(),
   receipt: RunReceipt,

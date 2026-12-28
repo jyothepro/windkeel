@@ -465,6 +465,7 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
       case "cancel":
       case "fix":
       case "say":
+      case "switch-model":
       case "messages": {
         const runId = args.positional[0];
         if (!runId) {
@@ -497,6 +498,31 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
             return 2;
           }
           return await sayCommand(api, consoleIo, runId, message, anchor);
+        }
+        if (command === "switch-model") {
+          const model = stringFlag(args, "maker-model");
+          if (!model) {
+            process.stderr.write("windkeel switch-model needs --maker-model <model>\n");
+            return 2;
+          }
+          const { switchModelCommand } = await import("./commands/switch-model.js");
+          return await switchModelCommand(api, consoleIo, runId, {
+            maker: {
+              model,
+              ...(stringFlag(args, "provider") ? { provider: stringFlag(args, "provider")! } : {}),
+              ...(stringFlag(args, "credential") ? { credentialId: stringFlag(args, "credential")! } : {}),
+              ...(stringFlag(args, "harness") ? { harness: stringFlag(args, "harness")! } : {}),
+            },
+            ...(stringFlag(args, "checker-model")
+              ? {
+                  checker: {
+                    model: stringFlag(args, "checker-model")!,
+                    ...(stringFlag(args, "checker-provider") ? { provider: stringFlag(args, "checker-provider")! } : {}),
+                    ...(stringFlag(args, "checker-credential") ? { credentialId: stringFlag(args, "checker-credential")! } : {}),
+                  },
+                }
+              : {}),
+          });
         }
         const poll = stringFlag(args, "poll");
         return await watchCommand(api, consoleIo, runId, {

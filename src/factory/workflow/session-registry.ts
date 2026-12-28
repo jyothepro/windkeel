@@ -1,6 +1,7 @@
 import type { SandboxHandle } from "../../sandbox/provider.js";
 import type { WorkerSession } from "../../worker/adapter.js";
 import type { StageOutcome } from "./provider.js";
+import { latestAppliedSwitch } from "../model-switch.js";
 import { loadSessionBinding } from "./session-binding.js";
 import type { MakerStageDeps } from "./stage-deps.js";
 
@@ -8,6 +9,7 @@ export interface HeldSession {
   readonly session: WorkerSession;
   readonly workerType: string;
   readonly resumable: boolean;
+  readonly switchId?: string | null;
 }
 
 export class WorkerSessionRegistry {
@@ -30,6 +32,18 @@ export class WorkerSessionRegistry {
   }
 }
 
+export async function heldSession(
+  deps: Pick<MakerStageDeps, "pool" | "sessions">,
+  engineeringRunId: string,
+): Promise<HeldSession | undefined> {
+  const held = deps.sessions.get(engineeringRunId);
+  if (!held) return undefined;
+  const switchId = (await latestAppliedSwitch(deps.pool, engineeringRunId))?.id ?? null;
+  if ((held.switchId ?? null) === switchId) return held;
+  deps.sessions.forget(engineeringRunId);
+  return undefined;
+}
+
 export type SessionUnavailableReason =
   | "session_unreachable"
   | "worker_not_resumable"
@@ -47,7 +61,7 @@ export async function resolveRepairSession(
   maker: SandboxHandle | undefined,
 ): Promise<SessionResolution> {
   const { pool, worker, sessions } = deps;
-  const held = sessions.get(engineeringRunId) ?? (await reattach(deps, engineeringRunId, maker));
+  const held = (await heldSession({ pool, sessions }, engineeringRunId)) ?? (await reattach(deps, engineeringRunId, maker));
   if (!held) {
     const binding = await loadSessionBinding(pool, engineeringRunId);
     return {
@@ -118,6 +132,7 @@ async function reattach(
       session,
       workerType: binding.workerType,
       resumable: binding.resumable,
+      switchId: (await latestAppliedSwitch(pool, engineeringRunId))?.id ?? null,
     };
     sessions.put(engineeringRunId, held);
     return held;

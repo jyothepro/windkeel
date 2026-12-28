@@ -131,10 +131,10 @@ test("the preset routes sit under model-policy: read with models.read, written w
   assert.equal(matchRoute("GET", "/v1/model-policy").matched.route.permission, "models.read");
 });
 
-test("no route writes to an existing run's models: changing them is a new run (ADR-0026 §4)", () => {
+test("one route changes an existing run's models, and only as a switch between turns (ADR-0049)", () => {
   const writes = ROUTES.filter((r) => r.method !== "GET" && r.pattern.startsWith("/v1/runs/:runId")).map((r) => r.name).sort();
   // Each of these is a command about the run's progress (merging its verified PR, #371, included);
-  // none takes `models`, and none is a PUT/PATCH. ADR-0029 §3's intents (take over, submit, hand
+  // only `switchRunModel` takes models, as an intent the factory applies; none is a PUT/PATCH. ADR-0029 §3's intents (take over, submit, hand
   // back, open the workspace) take no `models` either, and a fix (ADR-0043) starts a new run.
   assert.deepEqual(writes, [
     "approveRun",
@@ -146,6 +146,7 @@ test("no route writes to an existing run's models: changing them is a new run (A
     "openWorkspaceSession",
     "sendRunMessage",
     "submitRun",
+    "switchRunModel",
     "takeoverRun",
   ]);
 });

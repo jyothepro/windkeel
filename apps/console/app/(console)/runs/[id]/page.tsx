@@ -7,6 +7,8 @@ import { DiffView } from "../../../../components/diff-view.tsx";
 import { Composer } from "../../../../components/composer.tsx";
 import { DecisionCard } from "../../../../components/decision-card.tsx";
 import { GuidanceList } from "../../../../components/guidance-list.tsx";
+import { ModelSwitchList } from "../../../../components/model-switch-list.tsx";
+import { SwitchModel } from "../../../../components/switch-model.tsx";
 import { ModelsPanel } from "../../../../components/models-panel.tsx";
 import { KnowledgePanel } from "../../../../components/knowledge-panel.tsx";
 import { Skeleton, SkeletonLines } from "../../../../components/skeleton.tsx";
@@ -211,9 +213,21 @@ export default async function RunPage({ params, searchParams }: Props) {
           <GuidanceSent runId={id} />
         </Suspense>
 
+        {detail.modelSwitches?.length ? (
+          <section className="console-section" aria-labelledby="model-switches">
+            <h2 id="model-switches">Model switches</h2>
+            <ModelSwitchList switches={detail.modelSwitches} />
+          </section>
+        ) : null}
+
         {guidanceClosed === null ? (
           <section id="guidance" className="console-run__composer" aria-label="Steer this run">
             <Composer runId={id} closedReason={null} />
+            {detail.modelConfig ? (
+              <Suspense fallback={null}>
+                <SwitchModelControl runId={id} current={detail.modelConfig.maker.model} />
+              </Suspense>
+            ) : null}
           </section>
         ) : (
           <p className="console-guidance-rule console-run__closed">{guidanceClosed}</p>
@@ -477,6 +491,11 @@ async function GuidanceSent({ runId }: { runId: string }) {
       <GuidanceList messages={guidance.items} />
     </section>
   );
+}
+
+async function SwitchModelControl({ runId, current }: { runId: string; current: string }) {
+  const picker = await loadModelPicker();
+  return picker ? <SwitchModel runId={runId} current={current} picker={picker} /> : null;
 }
 
 async function holdsTakeover(): Promise<boolean> {

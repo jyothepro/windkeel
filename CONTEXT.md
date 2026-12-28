@@ -16,7 +16,7 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
 - **Stage** — one state's handler (`src/factory/workflow/handlers/*.ts`).
 - **Maker** — the coding agent that edits the checkout in the maker sandbox. Untrusted, assumed hostile (ADR-0014).
 - **Harness** — the maker program (Codex, Claude Code, OpenCode), chosen with the maker model and
-  frozen per run (ADR-0006, ADR-0027).
+  frozen per run unless a person switches it (ADR-0006, ADR-0027, ADR-0049).
 - **Checker / verifier** — the verification engine (`@windkeel/verification`) running in its own
   sandbox, plus the checker model it uses for review. Produces the **verdict** `pass | warn | fail` (ADR-0004, ADR-0010).
 - **Candidate** — the maker's commits at `candidate_sha`; the only thing the verifier takes from the maker.
@@ -45,6 +45,7 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
 - **Intent** — what an API write records: `202` plus a row the factory acts on, or a refusal (ADR-0023 §2).
 - **Cost ledger** — append-only `cost_event` rows; the run's cost, budgets and billing all derive from it (ADR-0013, ADR-0037, ADR-0040).
 - **Model snapshot** — a run's maker/checker models and credentials, frozen at intake (ADR-0026 §4).
+  Only a **model switch** changes it: a person's request, applied between maker turns, that keeps the earlier makers on record (ADR-0049).
 - **Sweep** — an hourly cron job (retention, reaper, stalled runs, …) run from `/api/sweep` ([docs/sweeps.md](docs/sweeps.md)).
 - **Audit event** — one row per act, per-account hash chain (ADR-0030).
 
@@ -63,7 +64,7 @@ These do not change without a new ADR.
    (permission, role, policy, batch, budget, playbook, env var) can skip or weaken verification (ADR-0004, ADR-0029 §7, ADR-0030 §9, ADR-0036, ADR-0037).
 2. **Fresh sandbox per verification**, cloned from the remote at `base_sha` plus the candidate commits; no
    filesystem, dependency or environment state from the maker. Restored snapshots must predate any maker (ADR-0004, ADR-0031).
-3. **Maker and checker are independent** by vendor and exact model; no independent checker ⇒ the run fails (ADR-0010, ADR-0026 §5).
+3. **Maker and checker are independent** by vendor and exact model, for every maker the run has had; no independent checker ⇒ the run fails (ADR-0010, ADR-0026 §5, ADR-0049).
 4. **No model key enters a sandbox**; git tokens are per-role and minimal; egress narrows before agent or repo code runs; harness keys are reserved and never passed to candidate code, checked by `invariant:check` (ADR-0014).
 5. **Postgres run rows are authoritative.** The workflow journal and queues are transport, never truth (ADR-0007 §1 → ADR-0021 §1).
 6. **The run state machine is closed**: illegal transitions are rejected; terminal states are terminal; `warn` goes to a human, never to repair (ADR-0003).

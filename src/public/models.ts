@@ -29,3 +29,13 @@ export {
   listModelPresets,
   updateModelPreset,
 } from "../factory/model-presets.js";
+export {
+  ModelSwitch,
+  ModelSwitchRequest,
+  SWITCHABLE_STATES,
+  listModelSwitches,
+  modelSwitchState,
+  requestModelSwitch,
+  switchRequestOf,
+  switchedModels,
+} from "../factory/model-switch.js";

@@ -1,6 +1,6 @@
 # ADR-0027: The maker harness is chosen with the maker model, per organization and repository, and frozen per run
 
-- Status: Accepted; amended by ADR-0048
+- Status: Accepted; amended by ADR-0048, ADR-0049
 - Date: 2026-10-16
 
 ## Context

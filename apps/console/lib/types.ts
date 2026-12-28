@@ -2,7 +2,7 @@
 
 import type * as Contract from "@windkeel/api-contract";
 import type { PlaybookSnapshot } from "./playbooks.ts";
-import type { RunModelConfig } from "./models.ts";
+import type { ModelSwitch, RunModelConfig } from "./models.ts";
 import type { Role } from "@windkeel/api-contract";
 
 export type {
@@ -80,6 +80,8 @@ export interface RunDetail {
   cursor: string;
 
   modelConfig?: RunModelConfig | null;
+
+  modelSwitches?: ModelSwitch[];
 
   takeover?: Contract.TakeoverInfo;
 

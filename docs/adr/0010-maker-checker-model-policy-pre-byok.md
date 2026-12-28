@@ -1,6 +1,6 @@
 # ADR-0010: Pre-BYOK model policy — OpenAI makes, Anthropic checks, maker identity is explicit
 
-- Status: Accepted; amended by ADR-0027
+- Status: Accepted; amended by ADR-0027, ADR-0049
 - Date: 2026-08-17
 
 ## Context

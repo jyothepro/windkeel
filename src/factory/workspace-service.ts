@@ -119,6 +119,7 @@ export type ProvisionWorkspaceInput = Omit<
   makerBrowser?: boolean;
 
   harnessInstall?: HarnessInstallSpec;
+  otherHarnesses?: readonly HarnessInstallSpec[];
 };
 
 export interface ProvisionedEnvironment {
@@ -273,7 +274,10 @@ export async function provisionWorkspace(
       }),
     );
 
-    if (harnessSpec) harness = await ensurePinnedHarness(handle, harnessSpec);
+    if (harnessSpec) {
+      harness = await ensurePinnedHarness(handle, harnessSpec);
+      for (const other of input.otherHarnesses ?? []) await ensurePinnedHarness(handle, other).catch(() => undefined);
+    }
 
     let reinstallWithoutSecrets = false;
     if (restored) {

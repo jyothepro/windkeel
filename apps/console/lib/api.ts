@@ -49,6 +49,7 @@ export {
   approveRun,
   cancelRun,
   sendGuidance,
+  switchRunModel,
   takeoverRun,
   submitRun,
   handBackRun,
