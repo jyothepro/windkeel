@@ -169,7 +169,14 @@ export interface RunCommandPort {
     actor: string,
     actorPrincipalId: string | null,
     notes: string | null,
+    lineNotes?: LineNoteInput[],
   ): Promise<{ outcome: string; reason?: string; code?: string; followUpRunId?: string }>;
+}
+
+export interface LineNoteInput {
+  path: string;
+  line: number | null;
+  body: string;
 }
 
 export interface GitHubUserLookup {

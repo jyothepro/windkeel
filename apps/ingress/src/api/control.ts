@@ -54,12 +54,12 @@ export function apiControl(deps: ControlDeps): RunCommandPort {
       return deps.control.startRun(engineeringRunId);
     },
 
-    async fix(engineeringRunId, actor, actorPrincipalId, notes) {
+    async fix(engineeringRunId, actor, actorPrincipalId, notes, lineNotes = []) {
       const result = await transact(deps.pool, (tx) =>
         fixReviewFeedback(
           { db: tx, control: deps.control, github: deps.github },
           { engineeringRunId },
-          { actor, actorPrincipalId, notes, via: "api" },
+          { actor, actorPrincipalId, notes, via: "api", lineNotes },
         ),
       );
       if (result.outcome.kind !== "started") {

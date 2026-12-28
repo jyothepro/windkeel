@@ -271,6 +271,9 @@ test("POST /v1/runs/:id/fix starts the follow-up and answers with it; a second f
     assert.equal(empty.status, 409);
     assert.equal(empty.body.code, "nothing_to_fix");
 
+    const bad = await call(`/v1/runs/${run.id}/fix`, { lineNotes: [{ path: "a.ts", line: 0, body: "x" }] });
+    assert.equal(bad.status, 400);
+
     const started = await call(`/v1/runs/${run.id}/fix`, { notes: "Name the constant." });
     assert.equal(started.status, 202);
     assert.equal(started.body.supersededRunId, run.id);
@@ -282,5 +285,29 @@ test("POST /v1/runs/:id/fix starts the follow-up and answers with it; a second f
     const again = await call(`/v1/runs/${run.id}/fix`, { notes: "and more" });
     assert.equal(again.status, 409);
     assert.equal(again.body.code, "not_waiting");
+  });
+});
+
+test("line notes from the console become feedback the follow-up addresses", { skip }, async () => {
+  const { handleApiRequest } = await import("../apps/ingress/dist/src/api/router.js");
+  const { apiControl } = await import("../apps/ingress/dist/src/api/control.js");
+  await withSchema(async ({ pool, run }) => {
+    const control = { async startRun() { return { enqueued: true }; }, async cancel() {}, async signal() {} };
+    const deps = { pool, control: apiControl({ pool, control, github: { async createIssueComment() {} } }) };
+    const auth = { token: "bootstrap", subject: "operator" };
+    const started = await handleApiRequest(deps, auth, {
+      method: "POST",
+      path: `/v1/runs/${run.id}/fix`,
+      query: { get: () => undefined },
+      headers: { authorization: "Bearer bootstrap" },
+      body: { lineNotes: [{ path: "src/upload.ts", line: 40, body: "Use the retry helper." }, { path: "README.md", line: null, body: "Document it." }] },
+    });
+    assert.equal(started.status, 202);
+    const { rows } = await pool.query("select kind, path, line, body, addressed_by_run_id from review_feedback order by path");
+    assert.deepEqual(rows.map((r) => [r.kind, r.path, r.line, r.body]), [
+      ["console_note", "README.md", null, "Document it."],
+      ["console_note", "src/upload.ts", 40, "Use the retry helper."],
+    ]);
+    assert.ok(rows.every((r) => r.addressed_by_run_id === started.body.engineeringRunId));
   });
 });
