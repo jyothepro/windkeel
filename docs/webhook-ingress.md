@@ -68,6 +68,9 @@ Subscribe to exactly the five events ADR-0009 §2 (as amended for #432) names, a
 - `pull_request_review` — `submitted` with changes requested, or commented with text, on a pull
   request Windkeel opened: a suggested repository-knowledge note (ADR-0032).
 - `pull_request_review_comment` — `created`, the same for an inline comment.
+- `check_run` — `completed`: a failed check on the verified commit of a Windkeel pull request is
+  stored as feedback, and once every check has finished a follow-up run fixes it, at most twice in a
+  row (ADR-0044).
 
 Permissions are ADR-0009 §1's: Metadata read, Issues read/write, Contents read/write, Pull
 requests read/write, Checks read/write. Nothing organisation-level.

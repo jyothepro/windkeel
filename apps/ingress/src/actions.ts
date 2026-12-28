@@ -41,6 +41,10 @@ export interface IngressActions {
     intent: AuthorizedFix,
     context: ActionContext,
   ): Promise<ActionResult>;
+  ciCheckCompleted(
+    intent: Extract<Intent, { kind: "ci_check" }>,
+    context: ActionContext,
+  ): Promise<ActionResult>;
 }
 
 export interface RecordedAction {
@@ -68,5 +72,6 @@ export function recordingActions(): IngressActions & { recorded: RecordedAction[
     pullRequestClosed: record,
     pullRequestReview: record,
     pullRequestFix: record,
+    ciCheckCompleted: record,
   };
 }

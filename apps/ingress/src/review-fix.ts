@@ -24,7 +24,14 @@ const NOTHING = async (): Promise<void> => {};
 export async function fixReviewFeedback(
   deps: { db: Pool | PoolClient; control: FixControl; github?: IntakeGitHub | undefined },
   target: { engineeringRunId: string } | { repositoryId: string; pullNumber: number },
-  request: { actor: string; actorPrincipalId?: string | null; notes?: string | null; via: "github" | "api"; replyOnRefusal?: boolean },
+  request: {
+    actor: string;
+    actorPrincipalId?: string | null;
+    notes?: string | null;
+    via: "github" | "api";
+    replyOnRefusal?: boolean;
+    ci?: { checks: readonly string[]; attempt: number; of: number };
+  },
 ): Promise<FixResult> {
   const github = deps.github;
   const found = await findFixableRun(deps.db, target);
@@ -38,7 +45,12 @@ export async function fixReviewFeedback(
   }
   const ref = github ? await pullRequestRepository(deps.db, found.repositoryId) : null;
   const pullNumber = found.run.prNumber!;
-  const outcome = await requestReviewFix(deps.db, { startRun: (db, taskId, options) => startNewRun(db, taskId, options) }, found, request);
+  const outcome = await requestReviewFix(
+    deps.db,
+    { startRun: (db, taskId, options) => startNewRun(db, taskId, options) },
+    found,
+    { ...request, ...(request.ci ? { cause: "ci_failure" as const } : {}) },
+  );
   if (outcome.kind !== "started") {
     return {
       outcome,
@@ -51,6 +63,10 @@ export async function fixReviewFeedback(
       await deps.control.cancel(outcome.supersededRunId, supersededReason(outcome.engineeringRunId, request.actor));
       await deps.control.startRun(outcome.engineeringRunId);
       if (!github || !ref) return;
+      if (request.ci) {
+        await github.createIssueComment(ref, outcome.pullNumber, ciFixComment(outcome.engineeringRunId, request.ci));
+        return;
+      }
       const what =
         outcome.feedbackCount === 0
           ? "what you asked for"
@@ -68,4 +84,14 @@ export async function fixReviewFeedback(
 
 async function refuse(github: IntakeGitHub, ref: { owner: string; name: string }, pullNumber: number, reason: string): Promise<void> {
   await github.createIssueComment(ref, pullNumber, `**Nothing to fix yet.** ${reason.charAt(0).toUpperCase()}${reason.slice(1)}.`);
+}
+
+function ciFixComment(runId: string, ci: { checks: readonly string[]; attempt: number; of: number }): string {
+  const names = ci.checks.map((name) => `\`${name.replace(/`/g, "")}\``).join(", ");
+  return (
+    `**Fixing failing CI: ${names}.** Run \`${runId}\` starts from this pull request's head, reproduces the ` +
+    "failure, fixes it, and is verified again against the same criteria. It pushes to this pull request only " +
+    `if verification passes. This is automatic fix ${ci.attempt} of ${ci.of}; after that Windkeel waits for ` +
+    "`/windkeel fix`."
+  );
 }

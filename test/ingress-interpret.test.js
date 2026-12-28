@@ -230,7 +230,7 @@ test("any event on a fork repository is ignored before its action is even consid
 });
 
 test("unsubscribed event types are ignored, naming the ADR clause", () => {
-  for (const event of ["push", "check_run", "installation", "star"]) {
+  for (const event of ["push", "check_suite", "installation", "star"]) {
     const intent = interpret(event, base({ action: "created" }));
     assert.equal(intent.kind, "ignore");
     assert.match(intent.reason, /not subscribed/);

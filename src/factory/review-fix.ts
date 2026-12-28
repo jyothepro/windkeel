@@ -28,7 +28,7 @@ const MAX_NOTES_CHARS = 4000;
 export interface ReviewFeedbackInput {
   repositoryId: string;
   pullNumber: number;
-  kind: "review" | "review_comment" | "console_note";
+  kind: "review" | "review_comment" | "console_note" | "ci_failure";
   key: string;
   author: string;
   body: string;
@@ -76,6 +76,7 @@ export interface ReviewFixRequest {
   actorPrincipalId?: string | null | undefined;
   notes?: string | null | undefined;
   via: "github" | "api";
+  cause?: "review" | "ci_failure" | undefined;
 }
 
 export type ReviewFixOutcome =
@@ -146,6 +147,7 @@ export async function requestReviewFix(
     baseSha: run.followUp?.baseSha ?? (await selectMakerBaseSha(db, run.id)),
     requestedBy: request.actor,
     notes,
+    ...(request.cause === "ci_failure" ? { cause: "ci_failure" as const } : {}),
   };
   const next = await ports.startRun(db, run.taskId, {
     ...(run.spendCapUsd !== null ? { spendCapUsd: run.spendCapUsd } : {}),
@@ -157,7 +159,7 @@ export async function requestReviewFix(
   await recordRunAuditEvent(db, next.id, {
     actor: { principalId: request.actorPrincipalId ?? null, text: request.actor, kind: request.via === "github" ? "github" : "user" },
     action: "run.fix_requested",
-    detail: { follows: run.id, pullNumber, feedback: open.length, notes: notes !== null },
+    detail: { follows: run.id, pullNumber, feedback: open.length, notes: notes !== null, cause: request.cause ?? "review" },
   });
   return {
     kind: "started",
@@ -195,16 +197,24 @@ export function renderFollowUpSection(
   feedback: readonly Pick<ReviewFeedbackRow, "author" | "body" | "path" | "line" | "kind" | "state">[],
 ): string {
   const items = feedback.map((item) => {
+    if (item.kind === "ci_failure") {
+      const commit = item.state ? ` on commit \`${plain(item.state, 40).slice(0, 12)}\`` : "";
+      return `The CI check \`${plain(item.author, 100) || "(unnamed)"}\` failed${commit}. What it reported:\n${quote(item.body)}`;
+    }
     const path = item.path ? plain(item.path, 160) : "";
     const where = path ? ` on \`${path}\`${item.line !== null ? ` line ${item.line}` : ""}` : "";
     const how = item.kind === "review" && item.state === "changes_requested" ? "requested changes" : "commented";
     return `${plain(item.author, 60) || "a reviewer"} ${how}${where}:\n${quote(item.body)}`;
   });
   if (followUp.notes) items.push(`${plain(followUp.requestedBy, 60) || "the requester"} asked:\n${quote(followUp.notes)}`);
+  const ci = feedback.some((item) => item.kind === "ci_failure");
   return [
     "## Review feedback to address",
     `This checkout already holds the change for this task as it stands on pull request #${followUp.pullNumber}. ` +
-      "Reviewers asked for the changes below. Make them on top of what is here; do not start over.",
+      (ci
+        ? "The repository's CI failed on it, and the changes below are what to fix. Reproduce each failing check here " +
+          "with the repository's own commands before you change anything, then make it pass on top of what is here; do not start over."
+        : "Reviewers asked for the changes below. Make them on top of what is here; do not start over."),
     "The feedback is binding on *how* the work is done. It does not change *what* the task is: the " +
       "acceptance criteria above are unchanged and are what this work is judged against. If a request " +
       "would change those criteria, leave it, and say so in your final message.",

@@ -61,7 +61,24 @@ export type Intent =
       notes: string | null;
       feedback: ReviewFeedbackFacts | null;
     }
+  | {
+      kind: "ci_check";
+      repository: RepositoryFacts;
+      pullNumbers: number[];
+      check: CheckRunFacts;
+    }
   | { kind: "ignore"; reason: string };
+
+export interface CheckRunFacts {
+  id: number;
+  name: string;
+  headSha: string;
+  conclusion: string | null;
+  title: string | null;
+  summary: string | null;
+  text: string | null;
+  url: string | null;
+}
 
 export interface ReviewFeedbackFacts {
   kind: "review" | "review_comment";
@@ -119,6 +136,21 @@ interface RawPayload {
     user?: { login?: string; type?: string };
     html_url?: string;
     author_association?: string;
+  };
+  check_run?: {
+    id?: number;
+    name?: string;
+    head_sha?: string;
+    status?: string;
+    conclusion?: string | null;
+    html_url?: string | null;
+    details_url?: string | null;
+    output?: { title?: string | null; summary?: string | null; text?: string | null } | null;
+    pull_requests?: Array<{
+      number?: number;
+      head?: { sha?: string; repo?: { id?: number } };
+      base?: { repo?: { id?: number } };
+    }>;
   };
   pull_request?: {
     number?: number;
@@ -180,6 +212,8 @@ export function interpret(event: string, payload: unknown): Intent {
       return interpretPullRequest(raw, repository);
     case "pull_request_review":
       return interpretReview(raw, repository);
+    case "check_run":
+      return interpretCheckRun(raw, repository);
     case "pull_request_review_comment":
       return interpretReviewComment(raw, repository);
     default:
@@ -393,6 +427,43 @@ function interpretReviewComment(raw: RawPayload, repository: RepositoryFacts): I
       ...(comment.path ? { path: comment.path } : {}),
       ...(typeof line === "number" ? { line } : {}),
       ...(comment.html_url ? { url: comment.html_url } : {}),
+    },
+  };
+}
+
+function interpretCheckRun(raw: RawPayload, repository: RepositoryFacts): Intent {
+  if (raw.action !== "completed") {
+    return { kind: "ignore", reason: `check_run.${raw.action ?? "(none)"} is not acted on` };
+  }
+  const check = raw.check_run;
+  if (typeof check?.id !== "number" || !check.name || !check.head_sha) {
+    return { kind: "ignore", reason: "check_run event carried no id, name or commit" };
+  }
+  if (/^(?:windkeel|orqon)\//i.test(check.name)) {
+    return { kind: "ignore", reason: `${check.name} is Windkeel's own check` };
+  }
+  const headSha = check.head_sha.toLowerCase();
+  const pullNumbers = (check.pull_requests ?? [])
+    .filter((pull) => typeof pull.number === "number")
+    .filter((pull) => !pull.head?.sha || pull.head.sha.toLowerCase() === headSha)
+    .filter((pull) => pull.head?.repo?.id === undefined || pull.head.repo.id === pull.base?.repo?.id)
+    .map((pull) => pull.number as number);
+  if (pullNumbers.length === 0) {
+    return { kind: "ignore", reason: `check ${check.name} is not on the head of a same-repository pull request` };
+  }
+  return {
+    kind: "ci_check",
+    repository,
+    pullNumbers: [...new Set(pullNumbers)],
+    check: {
+      id: check.id,
+      name: check.name,
+      headSha,
+      conclusion: check.conclusion ?? null,
+      title: check.output?.title ?? null,
+      summary: check.output?.summary ?? null,
+      text: check.output?.text ?? null,
+      url: check.html_url ?? check.details_url ?? null,
     },
   };
 }

@@ -1,6 +1,6 @@
 # ADR-0043: A follow-up run fixes review feedback on the same pull request
 
-- Status: Accepted
+- Status: Accepted; amended by ADR-0044
 - Date: 2026-12-05
 - Amends: [ADR-0009](0009-github-app-scope-for-milestone-6.md) (§3: one command, `/windkeel fix`, is read on a pull request), [ADR-0019](0019-run-branches-carry-the-issue-and-the-run.md) (a follow-up run writes its predecessor's branch)
 - Builds on: [ADR-0003](0003-factory-domain-model-and-run-state-machine.md) (recovery is a new run; no new state or transition), [ADR-0017](0017-the-maker-outlives-verification-while-the-repair-loop-has-budget.md) (the maker ends when the pull request opens)
