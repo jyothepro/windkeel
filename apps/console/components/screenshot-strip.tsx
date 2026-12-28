@@ -1,4 +1,6 @@
+import type { ElementNotesDestination } from "../lib/element-notes.ts";
 import type { MakerScreenshot } from "../lib/types.ts";
+import { ElementNotesProvider, PickElement } from "./element-picker.tsx";
 
 export const NOT_EVIDENCE_LABEL = "Maker screenshots — not verification evidence";
 
@@ -21,7 +23,15 @@ export function ScreenshotThumb({ runId, screenshotId, name, url }: { runId: str
   );
 }
 
-export function ScreenshotStrip({ runId, screenshots }: { runId: string; screenshots: readonly MakerScreenshot[] }) {
+export function ScreenshotStrip({
+  runId,
+  screenshots,
+  destination,
+}: {
+  runId: string;
+  screenshots: readonly MakerScreenshot[];
+  destination: ElementNotesDestination;
+}) {
   return (
     <section className="console-section" aria-labelledby="maker-screenshots">
       <h2 id="maker-screenshots">{NOT_EVIDENCE_LABEL}</h2>
@@ -34,28 +44,31 @@ export function ScreenshotStrip({ runId, screenshots }: { runId: string; screens
           The maker hasn&rsquo;t taken any screenshots on this run.
         </p>
       ) : (
-        <ol className="console-shots">
-          {screenshots.map((s) => (
-            <li key={s.id}>
-              <ScreenshotThumb runId={runId} screenshotId={s.id} name={s.name ?? "screenshot"} url={s.url} />
-              {s.pageTitle ? <p className="console-meta console-shot__title">Title: {s.pageTitle}</p> : null}
-              {s.consoleErrors.length ? (
-                <details className="console-shot__errors">
-                  <summary className="console-meta">
-                    {s.consoleErrors.length} console {s.consoleErrors.length === 1 ? "error" : "errors"}
-                  </summary>
-                  <ul>
-                    {s.consoleErrors.map((e, i) => (
-                      <li key={i} className="oq-mono">
-                        {e}
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              ) : null}
-            </li>
-          ))}
-        </ol>
+        <ElementNotesProvider runId={runId} destination={destination}>
+          <ol className="console-shots">
+            {screenshots.map((s) => (
+              <li key={s.id}>
+                <ScreenshotThumb runId={runId} screenshotId={s.id} name={s.name ?? "screenshot"} url={s.url} />
+                <PickElement src={screenshotSrc(runId, s.id)} name={s.name ?? "screenshot"} page={s.url ?? s.name ?? "screenshot"} />
+                {s.pageTitle ? <p className="console-meta console-shot__title">Title: {s.pageTitle}</p> : null}
+                {s.consoleErrors.length ? (
+                  <details className="console-shot__errors">
+                    <summary className="console-meta">
+                      {s.consoleErrors.length} console {s.consoleErrors.length === 1 ? "error" : "errors"}
+                    </summary>
+                    <ul>
+                      {s.consoleErrors.map((e, i) => (
+                        <li key={i} className="oq-mono">
+                          {e}
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </ElementNotesProvider>
       )}
     </section>
   );

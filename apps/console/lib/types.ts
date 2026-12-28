@@ -24,6 +24,8 @@ export type {
   AgentStep,
   RunEvent,
   MakerScreenshot,
+  ScreenshotElement,
+  ScreenshotElements,
   WorkspaceEntry,
   WorkspaceRead,
   RunDiff,

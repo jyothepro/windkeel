@@ -24,6 +24,7 @@ The maker builds UI blind: it can run commands and tests, but the first time any
 **Later changes** (full text in Background):
 
 - Amendment, 2026-10-27 — screenshots expire after 30 days ([#421](https://github.com/jyothepro/orqon/issues/421))
+- Amendment, 2026-12-26 — a screenshot carries the elements that were on the page
 
 ## Background
 
@@ -99,3 +100,27 @@ objects, not only the rows.
   route answers 404.
 
 §1–§4 are unchanged: none of this touches evidence, the verifier, or any verdict.
+
+### Amendment, 2026-12-26 — a screenshot carries the elements that were on the page
+
+A person looking at a maker screenshot can click an element on it and say what should change. For
+that, `windkeel-browse` records the page's elements beside each PNG: CSS selector, visible label and
+text, opening tag (never a field's `value`), position, and the React component and source file when a
+development build exposes them.
+
+- **Same trust as the screenshot.** The list is maker-authored, untrusted and never evidence (§2). The
+  factory rebuilds it field by field at harvest, with caps on count, length and size, and drops it
+  whole if it does not parse. A missing or bad list never costs the screenshot.
+- **Same storage and life.** It is `maker-browser/<run>/<sha256>.elements.json`, inside the prefix
+  retention already deletes as one unit. There is no new table or column.
+- **The person's request goes through the doors that exist**: guidance to a listening maker, or a
+  follow-up run on a pull request waiting for review
+  ([ADR-0043](0043-a-follow-up-run-fixes-review-feedback-on-the-same-pull-request.md)). The message says
+  which lines are the person's and which were copied from the page. The criteria and the verifier are
+  untouched.
+- **Screenshots arrive during the turn.** A finished `windkeel-browse screenshot` is harvested at the next
+  poll instead of at the turn's end, so there is something to click while the maker still works.
+  Only files the helper has finished indexing are taken mid-turn.
+- **Not a live preview.** Picking on the running app would need an open port into the maker sandbox,
+  which [ADR-0029](0029-windkeel-is-an-integrated-coding-assistant-and-the-verifier-stays-the-gate.md) §2
+  refuses. Elements inside iframes and shadow roots are not listed; their host element is.

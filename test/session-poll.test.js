@@ -598,6 +598,44 @@ test("a session longer than one step is many short units of work", { skip }, asy
   }
 });
 
+test("a finished screenshot is harvested during the turn, so there is something to look at while the maker works", { skip }, async () => {
+  const { schema, pool } = await makeSchema();
+  try {
+    const runId = await seedRun(pool);
+    const agentRun = await insertAgentRun(pool, { engineeringRunId: runId, workerType: "stepped", model: "m", role: "implementer", tokenUsage: null });
+    const handle = recordingHandle("shots");
+    const workspaceId = (await seedWorkspace(pool, runId, handle)).id;
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("x")]);
+    const index = Buffer.from(JSON.stringify({ file: "001-home.png", name: "home" }));
+    let lists = 0;
+    handle.listFiles = async () => {
+      lists += 1;
+      return [{ path: "001-home.png", bytes: png.length }, { path: "index.jsonl", bytes: index.length }];
+    };
+    handle.readFile = async (path) => (path.endsWith(".png") ? png : index);
+    const worker = new SteppedWorkerAdapter([
+      [event("command_finished", { command: "npm test", exitCode: 0 })],
+      [event("command_finished", { command: "/tmp/b/bin/windkeel-browse screenshot http://localhost:3000/ --name home", exitCode: 0 })],
+      [event("completed")],
+    ]);
+    const deps = makeDeps(pool, worker, handle, workspaceId);
+    deps.evidence = { bucket: "evidence", storage: { putPackage: async () => {} } };
+    const session = await worker.start();
+    const shots = async () => (await pool.query("select count(*)::int as n from maker_screenshot where engineering_run_id = $1", [runId])).rows[0].n;
+
+    await pollSession(deps, makeContext(runId), session, agentRun.id);
+    assert.equal(lists, 0, "a turn that took no screenshot is not searched");
+    const second = await pollSession(deps, makeContext(runId), session, agentRun.id);
+    assert.equal(second.finished, false);
+    assert.equal(await shots(), 1, "harvested while the turn is still running");
+    assert.equal((await pollSession(deps, makeContext(runId), session, agentRun.id)).finished, true);
+    assert.equal(await shots(), 1, "the harvest at the end adds nothing twice");
+  } finally {
+    await pool.end();
+    await dropSchema(schema);
+  }
+});
+
 // --- the contract ----------------------------------------------------------------------------
 
 test("AgentSessionSummary keeps every field its consumers read", () => {

@@ -26,6 +26,7 @@ import type {
   TaskRow,
   WorkspaceRead,
   MakerScreenshot,
+  ScreenshotElements,
 } from "./types.ts";
 import {
   apiAuth,
@@ -161,6 +162,11 @@ export async function getRunScreenshots(id: string): Promise<MakerScreenshot[] |
     }
     throw err;
   }
+}
+
+export async function getScreenshotElements(id: string, screenshotId: string): Promise<ScreenshotElements> {
+  if (!live()) throw new ApiError(404, "no_elements", "No factory is connected; fixtures have no screenshots.");
+  return request("GET", `/runs/${encodeURIComponent(id)}/screenshots/${encodeURIComponent(screenshotId)}/elements`);
 }
 
 export async function getRunEvidence(id: string): Promise<Page<EvidenceEntry>> {

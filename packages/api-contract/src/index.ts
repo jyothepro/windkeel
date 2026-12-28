@@ -50,6 +50,8 @@ export type {
   Invitation,
   KeySource,
   MakerScreenshot,
+  ScreenshotElement,
+  ScreenshotElements,
   Member,
   OrganizationView,
   Provider,

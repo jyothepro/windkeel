@@ -41,6 +41,7 @@ import {
 } from "../../../../lib/api.ts";
 import { snapshotLine } from "../../../../lib/models.ts";
 import { decisionFor } from "../../../../lib/decision.ts";
+import { elementNotesDestination } from "../../../../lib/element-notes.ts";
 import { mergeFacts } from "../../../../lib/merge.ts";
 import { localCheckout } from "../../../../lib/checkout.ts";
 import { CheckoutLocally } from "../../../../components/checkout-locally.tsx";
@@ -173,7 +174,7 @@ export default async function RunPage({ params, searchParams }: Props) {
           ) : null}
           {tab === "browser" ? (
             <Suspense fallback={<SkeletonLines lines={4} />}>
-              <BrowserTab runId={id} />
+              <BrowserTab runId={id} taskId={taskId} state={report.state} />
             </Suspense>
           ) : null}
           {tab === "criteria" ? <CriteriaChecklist runId={id} report={report} /> : null}
@@ -415,8 +416,8 @@ async function TerminalTab({ runId, live }: { runId: string; live: boolean }) {
 
 const ABOUT_THE_PATH = new Set(["not_found", "invalid_path", "path_escapes", "not_a_file", "file_too_large", "binary_file"]);
 
-async function BrowserTab({ runId }: { runId: string }) {
-  const shots = await getRunScreenshots(runId);
+async function BrowserTab({ runId, taskId, state }: { runId: string; taskId: string; state: RunState }) {
+  const [shots, pr] = await Promise.all([getRunScreenshots(runId), pullRequestOf(runId, taskId)]);
   if ("unavailable" in shots) {
     return (
       <p className="oq-muted" style={{ margin: 0 }}>
@@ -424,7 +425,7 @@ async function BrowserTab({ runId }: { runId: string }) {
       </p>
     );
   }
-  return <ScreenshotStrip runId={runId} screenshots={shots} />;
+  return <ScreenshotStrip runId={runId} screenshots={shots} destination={elementNotesDestination(state, pr.url !== null)} />;
 }
 
 async function FilesTab({ runId, path }: { runId: string; path: string }) {

@@ -145,6 +145,30 @@ export const MakerScreenshotSchema = z.object({
 });
 export type MakerScreenshot = z.infer<typeof MakerScreenshotSchema>;
 
+export const ScreenshotElementSchema = z.object({
+  selector: z.string(),
+  tag: z.string(),
+  label: z.string(),
+  text: z.string(),
+  html: z.string(),
+  component: z.string().nullable(),
+  source: z.string().nullable(),
+  x: z.number(),
+  y: z.number(),
+  width: z.number(),
+  height: z.number(),
+});
+export type ScreenshotElement = z.infer<typeof ScreenshotElementSchema>;
+
+export const ScreenshotElementsSchema = z.object({
+  width: z.number(),
+  height: z.number(),
+  truncated: z.boolean(),
+  elements: z.array(ScreenshotElementSchema),
+  evidence: z.literal(false),
+});
+export type ScreenshotElements = z.infer<typeof ScreenshotElementsSchema>;
+
 export const WorkspaceEntrySchema = z.object({
   name: z.string(),
   path: z.string(),

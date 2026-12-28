@@ -226,6 +226,13 @@ screenshot · unverified*, and a failed browser install as one `browser` step. I
 console's proxy (`/api/runs/[id]/screenshots/[sid]`) with the API's `image/png` + `nosniff` headers.
 Nothing on this tab feeds the Evidence tab, which stays the verifier's.
 
+*Pick an element* opens a screenshot large, outlines the element under the pointer and names it; a
+click adds a note about it. A list beside the image does the same from the keyboard. Notes collect
+above the screenshots and stay in the browser until sent, all together: to a listening maker as
+guidance (its next turn), or on a pull request waiting for review as *Fix*, a follow-up run
+(ADR-0043). With neither, they can be copied. The picker works on what the maker photographed; it is
+not a live page, because no port of a maker sandbox is ever opened (ADR-0029 §2).
+
 ### Verification (`/runs/[id]/evidence/[verificationId]`)
 
 One package in full: overall verdict with `VERDICT_RULE` in words, each stage's evidence items

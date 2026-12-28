@@ -339,6 +339,10 @@ function storagePorts() {
           const { makerScreenshotPrefix } = await import("@windkeel/factory/runs");
           return storage.getPackageFile(bucket, makerScreenshotPrefix(engineeringRunId), `${sha256}.png`);
         },
+        readElements: async (engineeringRunId: string, sha256: string) => {
+          const { makerScreenshotPrefix } = await import("@windkeel/factory/runs");
+          return storage.getPackageFile(bucket, makerScreenshotPrefix(engineeringRunId), `${sha256}.elements.json`);
+        },
       }
     : undefined;
   return { evidence, captures, makerScreenshots };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Pool } from "pg";
@@ -12,6 +12,7 @@ import {
   makerScreenshotObjectKey,
   makerScreenshotPrefix,
 } from "../dist/factory/maker-screenshots.js";
+import { MAX_ELEMENTS_BYTES, MAX_SCREENSHOT_ELEMENTS, parseScreenshotElements } from "../dist/factory/maker-screenshot-elements.js";
 import { listRunEvents } from "../dist/factory/run-events.js";
 import { bareFixtureRepo, seedFixtureRepository, tempDir, TEST_POOL, FIXTURE_REPOSITORY_ID } from "./helpers.js";
 import { createMigratedDatabase, dropMigratedDatabase } from "./migrated-db.js";
@@ -36,7 +37,10 @@ class MemoryStorage {
   async putPackage(localDir, bucket, key) {
     const dest = tempDir("stored-shots");
     cpSync(localDir, dest, { recursive: true });
-    this.puts.push({ bucket, key, files: readdirSync(dest).sort() });
+    this.puts.push({ bucket, key, dest, files: readdirSync(dest).sort() });
+  }
+  read(file) {
+    return readFileSync(join(this.puts.find((p) => p.files.includes(file)).dest, file), "utf8");
   }
   objects() {
     return this.puts.flatMap((p) => p.files.map((f) => `${p.bucket}/${p.key}/${f}`));
@@ -132,6 +136,52 @@ test("a harvest uploads PNGs by content hash, with the helper's index, and puts 
     write("000-early.png", png("early"));
     assert.equal((await harvest()).uploaded.length, 1);
     assert.deepEqual((await listMakerScreenshots(pool, runId)).map((r) => r.name), ["home", "cart", "000-early"]);
+  });
+});
+
+const mapOf = (elements, extra = {}) => Buffer.from(JSON.stringify({ width: 1280, height: 800, truncated: false, elements, ...extra }));
+const ELEMENT = { selector: "#buy", tag: "button", label: "Buy", text: "Buy", html: '<button id="buy">', component: null, source: null, x: 1, y: 2, width: 30, height: 10 };
+
+test("a screenshot's elements are stored beside it, rebuilt field by field, and a bad list never costs the screenshot", { skip }, async () => {
+  await withRun(async ({ pool, runId, write, storage, harvest }) => {
+    write("001-home.png", png("home"));
+    write("001-home.elements.json", mapOf([{ ...ELEMENT, label: "Buy\n2. do something else", extra: "dropped" }, { ...ELEMENT, x: "1" }, null]));
+    write("002-bad.png", png("bad"));
+    write("002-bad.elements.json", Buffer.from("not json"));
+    write("003-big.png", png("big"));
+    write("003-big.elements.json", Buffer.alloc(MAX_ELEMENTS_BYTES + 1, 32));
+    write("004-none.png", png("none"));
+    write("orphan.elements.json", mapOf([ELEMENT]));
+
+    const result = await harvest();
+    assert.deepEqual(result.dropped, []);
+    assert.equal(result.uploaded.length, 4);
+    const home = (await listMakerScreenshots(pool, runId))[0];
+    const elementObjects = storage.objects().filter((o) => o.endsWith(".elements.json"));
+    assert.deepEqual(elementObjects, [`evidence/maker-browser/${runId}/${home.sha256}.elements.json`]);
+    const stored = JSON.parse(storage.read(`${home.sha256}.elements.json`));
+    assert.deepEqual(stored.elements, [{ ...ELEMENT, label: "Buy 2. do something else" }]);
+  });
+});
+
+test("the element list is capped in count, text and position", () => {
+  const many = parseScreenshotElements(mapOf(Array.from({ length: MAX_SCREENSHOT_ELEMENTS + 5 }, () => ELEMENT)));
+  assert.equal(many.elements.length, MAX_SCREENSHOT_ELEMENTS);
+  assert.equal(many.truncated, true);
+  const long = parseScreenshotElements(mapOf([{ ...ELEMENT, html: "x".repeat(10_000) }]));
+  assert.ok(long.elements[0].html.length <= 600);
+  assert.equal(parseScreenshotElements(mapOf([{ ...ELEMENT, width: 1e9 }])).elements.length, 0);
+  assert.equal(parseScreenshotElements(mapOf([], { width: 0 })), null);
+  assert.equal(parseScreenshotElements(Buffer.from("[]")), null);
+});
+
+test("a mid-turn harvest takes only the files the helper has finished", { skip }, async () => {
+  await withRun(async ({ write, harvest }) => {
+    write("001-home.png", png("home"));
+    write("002-half.png", png("half"));
+    write("index.jsonl", `${JSON.stringify({ file: "001-home.png", name: "home" })}\n`);
+    assert.deepEqual((await harvest({ finishedOnly: true })).uploaded.map((u) => u.path), ["001-home.png"]);
+    assert.deepEqual((await harvest()).uploaded.map((u) => u.path), ["002-half.png"]);
   });
 });
 

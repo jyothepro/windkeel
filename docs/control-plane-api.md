@@ -204,6 +204,7 @@ Nothing in the policy, a role or a token can switch the verifier off: no permiss
 | `GET /v1/runs/{id}/capture/{path}` | `302` to a presigned URL, valid 5 minutes. `409 capture_pruned` once retention has removed the capture. |
 | `GET /v1/runs/{id}/screenshots` | The maker's own screenshots (#392, ADR-0035): `{id, name, url, pageTitle, consoleErrors, capturedAt, bytes, evidence: false}`, in capture order. Maker-authored, unverified, never evidence. |
 | `GET /v1/runs/{id}/screenshots/{sid}` | The PNG bytes, served by the API itself: `image/png`, `inline`, `nosniff`, `default-src 'none'`. `415 not_png` if the stored object is not a PNG; `503 storage_unconfigured` with no object store. |
+| `GET /v1/runs/{id}/screenshots/{sid}/elements` | The elements that were on the page when the screenshot was taken: `{width, height, truncated, elements, evidence: false}`, each element with its CSS selector, label, opening tag, position in the image, and React component and source file when the page exposes them. Maker-authored, never evidence. `404 no_elements` for a screenshot taken without them. |
 | `GET /v1/runs/{id}/workspace` | `?path=` — the maker workspace, read-only, between turns: one directory level, or one file as text. See [reading the maker workspace](#reading-the-maker-workspace). |
 | `GET /v1/sandboxes/reapable` | What the reaper would destroy now, and why. Destroys nothing. Account-wide, like metrics. |
 

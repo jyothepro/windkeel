@@ -57,6 +57,7 @@ export {
   listMakerScreenshots,
   makerScreenshotPrefix,
 } from "../factory/maker-screenshots.js";
+export { parseScreenshotElements } from "../factory/maker-screenshot-elements.js";
 export {
   BYPASS_REASON,
   EligibilityResult,

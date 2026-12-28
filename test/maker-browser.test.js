@@ -60,7 +60,8 @@ test("windkeel-browse screenshots a local page: a PNG, an index entry, and the c
   if (reason) return t.skip(reason);
   const server = createServer((_req, res) => {
     res.writeHead(200, { "content-type": "text/html" });
-    res.end(`<!doctype html><title>Fixture home</title><h1>hi</h1><script>console.error("kaboom from the page")</script>`);
+    res.end(`<!doctype html><title>Fixture home</title><body style="margin:0"><h1>hi</h1><div style="position:absolute;left:40px;top:100px;width:300px;height:80px"><button id="buy" class="cta" onclick="x()" style="position:absolute;left:10px;top:20px;width:120px;height:30px">Buy
+        now</button><input type="password" value="hunter2" placeholder="Password" style="position:absolute;left:150px;top:20px;width:100px;height:30px"></div><p style="position:absolute;top:5000px">below the fold</p><p hidden>unseen</p><script>console.error("kaboom from the page")</script>`);
   });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   try {
@@ -88,6 +89,19 @@ test("windkeel-browse screenshots a local page: a PNG, an index entry, and the c
     assert.equal(entry.status, 200);
     assert.equal(entry.title, "Fixture home");
     assert.ok(entry.consoleErrors.some((e) => e.includes("kaboom from the page")));
+
+    const raw = readFileSync(join(out, "001-home.elements.json"), "utf8");
+    assert.doesNotMatch(raw, /hunter2/, "a field's value is never recorded");
+    const map = JSON.parse(raw);
+    assert.deepEqual([map.width, map.height, map.truncated], [1280, 800, false]);
+    const buy = map.elements.find((e) => e.tag === "button");
+    assert.deepEqual(
+      { selector: buy.selector, label: buy.label, x: buy.x, y: buy.y, width: buy.width, height: buy.height },
+      { selector: "#buy", label: "Buy now", x: 50, y: 120, width: 120, height: 30 },
+    );
+    assert.equal(buy.html, '<button id="buy" class="cta" onclick="x()">');
+    assert.equal(map.elements.find((e) => e.tag === "input").label, "Password");
+    assert.ok(!map.elements.some((e) => /below the fold|unseen/.test(e.label)), "only what the picture shows");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

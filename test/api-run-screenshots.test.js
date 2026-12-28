@@ -67,6 +67,12 @@ async function withApi(fn, overrides = {}) {
           if (!bytes) throw new Error("no such object");
           return bytes;
         },
+        async readElements(runId, sha) {
+          reads.push(`${runId}/${sha}.elements`);
+          const bytes = objects.get(`${runId}/${sha}.elements`);
+          if (!bytes) throw new Error("no such object");
+          return bytes;
+        },
       },
       ...overrides,
     };
@@ -117,6 +123,25 @@ test("a screenshot is served as a PNG with nosniff, inline, and a CSP that allow
   });
 });
 
+test("a screenshot's elements are served as checked data, and a screenshot without them says so", { skip }, async () => {
+  await withApi(async ({ run, other, insert, objects, reads, call }) => {
+    const id = await insert(run.id, SHA_PNG);
+    const theirs = await insert(other.id, SHA_PNG);
+    const bare = await call(`/v1/runs/${run.id}/screenshots/${id}/elements`);
+    assert.equal(bare.status, 404);
+    assert.equal(bare.body.code, "no_elements");
+
+    const element = { selector: "#buy", tag: "button", label: "Buy", text: "Buy", html: "<button>", component: "Buy", source: null, x: 1, y: 2, width: 30, height: 10 };
+    objects.set(`${run.id}/${SHA_PNG}.elements`, Buffer.from(JSON.stringify({ width: 1280, height: 800, truncated: false, elements: [element, { selector: 4 }] })));
+    const served = await call(`/v1/runs/${run.id}/screenshots/${id}/elements`);
+    assert.equal(served.status, 200);
+    assert.deepEqual(served.body, { width: 1280, height: 800, truncated: false, elements: [element], evidence: false });
+
+    assert.equal((await call(`/v1/runs/${run.id}/screenshots/${theirs}/elements`)).status, 404, "an id from another run");
+    assert.ok(!reads.some((r) => r.startsWith(other.id)), "nothing was read for a refused id");
+  });
+});
+
 test("a stored object that is not a PNG is refused, never served as one", { skip }, async () => {
   await withApi(async ({ run, insert, objects, call }) => {
     const id = await insert(run.id, SHA_HTML);
@@ -158,6 +183,7 @@ test("with no object store the list still works and the file says why it can't b
       const file = await call(`/v1/runs/${run.id}/screenshots/${id}`);
       assert.equal(file.status, 503);
       assert.equal(file.body.code, "storage_unconfigured");
+      assert.equal((await call(`/v1/runs/${run.id}/screenshots/${id}/elements`)).status, 503);
     },
     { makerScreenshots: undefined },
   );
