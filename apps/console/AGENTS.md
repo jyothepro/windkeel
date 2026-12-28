@@ -7,3 +7,7 @@ This version has breaking changes — APIs, conventions, and file structure may 
 This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
 
 <!-- END:nextjs-agent-rules -->
+
+## Speed budget
+
+`npm run test:budget -w @windkeel/console` (after `npm run build -w @windkeel/console`) measures the server render p95 and gzipped JavaScript of the inbox, run list, run page and new-task form against `next start` with fixture data. CI fails when a route goes over `latency-budget.json`. Raise a budget only on purpose, in the same PR that needs it.

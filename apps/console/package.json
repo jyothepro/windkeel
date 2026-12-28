@@ -16,6 +16,7 @@
     "pretypecheck": "npm run build -w @windkeel/api-contract",
     "typecheck": "tsc --noEmit",
     "test": "node --test lib/*.test.ts",
+    "test:budget": "node scripts/latency-budget.mjs",
     "api:local": "node scripts/local-api.mjs"
   },
   "dependencies": {

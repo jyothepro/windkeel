@@ -97,6 +97,11 @@ jobs:
       # The console is its own Next app: the root typecheck and test glob never reach it.
       - run: npm run typecheck -w @windkeel/console
       - run: npm test -w @windkeel/console
+      # Speed is a feature: the inbox, run list, run page and new-task form each have a server
+      # render p95 and a gzipped JavaScript budget (apps/console/latency-budget.json), measured
+      # against `next start` on a production build with fixture data.
+      - run: npm run build -w @windkeel/console
+      - run: npm run test:budget -w @windkeel/console
       # The marketing site is its own Next app too, independent of the product code.
       - run: npm run typecheck -w @windkeel/site
       - run: npm test -w @windkeel/site

@@ -1,0 +1,8 @@
+{
+  "routes": {
+    "/": { "p95Ms": 150, "jsKb": 215 },
+    "/runs": { "p95Ms": 150, "jsKb": 210 },
+    "/runs/7f3a2c10": { "p95Ms": 150, "jsKb": 225 },
+    "/tasks/new": { "p95Ms": 150, "jsKb": 225 }
+  }
+}
