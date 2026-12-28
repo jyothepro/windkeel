@@ -105,6 +105,8 @@ function integrationError(err: Error): ApiResult | null {
     case "RouteError":
     case "WebhookEndpointError":
 
+    case "AttachmentError":
+
     case "ModelCredentialError":
 
     case "ModelPolicyError":

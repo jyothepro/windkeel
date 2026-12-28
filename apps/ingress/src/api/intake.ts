@@ -1,5 +1,5 @@
 import type { Pool } from "pg";
-import { listRunsPage } from "@windkeel/factory/runs";
+import { listRunsPage, listTaskAttachments, parseAttachmentIds } from "@windkeel/factory/runs";
 import { grantedRepository, taskInOrganization, taskRepositoryGranted } from "@windkeel/factory/tenancy";
 import type { RailsOptions } from "@windkeel/factory/runs";
 import { claimIdempotencyKey, invalidIdempotencyKey, requestHash, storeIdempotentResponse, type IdempotencyClaim } from "@windkeel/factory/intake";
@@ -41,6 +41,7 @@ export async function createTask(
   }
   const rails = railsFrom(body);
   if ("status" in rails) return rails;
+  const attachmentIds = parseAttachmentIds(field(body, "attachments"));
 
   const mode = stringField(body, "mode") ?? "autonomous";
   if (mode !== "autonomous" && mode !== "pair") {
@@ -108,6 +109,7 @@ export async function createTask(
     createdByPrincipalId: scope.principalId,
     ...(modelOverride ? { modelOverride } : {}),
     ...(chosenPlaybook ? { playbook: snapshotPlaybook(chosenPlaybook) } : {}),
+    ...(attachmentIds.length ? { attachmentIds } : {}),
   } as const;
   const startRun = { startRun: (runId: string) => deps.control.enqueue(runId) };
 
@@ -217,6 +219,9 @@ export async function createRun(deps: ApiDeps, scope: Scope, body: unknown): Pro
 
     if (live.status === "CREATED" && !modelOverride) return handOver(deps, { taskId, engineeringRunId: live.id });
     return conflict(`run ${live.id} is still ${live.status}`, "run_in_flight");
+  }
+  if ((await listTaskAttachments(deps.pool, taskId)).some((a) => a.prunedAt !== null)) {
+    return conflict("this task's attached files have expired; file the task again with them attached", "attachments_expired");
   }
   const started = await deps.control.startRun(taskId, scope.actor, rails, modelOverride);
   return handOver(deps, { taskId, engineeringRunId: started.engineeringRunId });

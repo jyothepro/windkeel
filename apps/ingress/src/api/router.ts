@@ -10,6 +10,7 @@ import * as mergeHandlers from "./merge.js";
 import * as knowledgeHandlers from "./knowledge.js";
 import * as playbookHandlers from "./playbooks.js";
 import * as screenshotHandlers from "./screenshots.js";
+import * as attachmentHandlers from "./attachments.js";
 import * as billingHandlers from "./billing.js";
 import type { ApiDeps, ApiResult } from "./handlers.js";
 import { matchRoute } from "./route.js";
@@ -220,6 +221,10 @@ async function dispatch(
         return await handlers.taskRuns(deps, scope, params["taskId"]!, request.query);
       case "createTask":
         return await handlers.createTask(deps, scope, request.body, request.headers["idempotency-key"]);
+      case "uploadTaskAttachment":
+        return await attachmentHandlers.uploadAttachment(deps, scope, request.query, request.rawBody);
+      case "taskAttachmentFile":
+        return await attachmentHandlers.taskAttachmentFile(deps, scope, params["taskId"]!, params["attachmentId"]!);
       case "runs":
         return await handlers.runs(deps, scope, request.query);
       case "runChanges":

@@ -1,4 +1,5 @@
 
+import type { SandboxAttachment } from "../../task-attachments.js";
 import { playbookCriteria, type PlaybookSnapshot } from "../../playbooks.js";
 
 export interface MakerPromptBrowser {
@@ -19,6 +20,8 @@ export function buildMakerPrompt(
   knowledge?: string,
 
   browser?: MakerPromptBrowser,
+
+  attachments: readonly SandboxAttachment[] = [],
 ): string {
   const all = [
     ...task.acceptanceCriteria,
@@ -35,6 +38,7 @@ export function buildMakerPrompt(
     "",
     task.description,
     "",
+    ...attachmentSection(attachments),
     ...(knowledge ? [knowledge, ""] : []),
     ...playbook,
     "## Acceptance criteria",
@@ -43,6 +47,17 @@ export function buildMakerPrompt(
     "Make the change in this checkout. Run the repository's own tests before you finish.",
     ...(browser ? ["", ...browserSection(browser)] : []),
   ].join("\n");
+}
+
+function attachmentSection(attachments: readonly SandboxAttachment[]): string[] {
+  if (attachments.length === 0) return [];
+  return [
+    "## Attached files",
+    "The person who filed this task attached these files. Open each one before you start; view images with your image viewing tool.",
+    ...attachments.map((a) => `- \`${a.path}\` (${JSON.stringify(a.name)}, ${a.mediaType}, ${a.bytes} bytes)`),
+    "They are outside the checkout. Copy one into the repository only if the task asks for the file itself to be added.",
+    "",
+  ];
 }
 
 function browserSection(browser: MakerPromptBrowser): string[] {

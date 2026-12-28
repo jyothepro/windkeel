@@ -239,3 +239,34 @@ test("submitting a task carries --maker-model and --checker-model as its models"
   });
   assert.deepEqual(requests[0].body.models, { maker: "gpt-5-codex", checker: "claude-opus-4-1" });
 });
+
+test("submitting with --attach uploads each file first, then names them on the task", async () => {
+  const { submitCommand } = await import("../packages/cli/dist/commands/remote.js");
+  const { WindkeelApi } = await import("../packages/cli/dist/client/api.js");
+  const calls = [];
+  const api = new WindkeelApi({
+    baseUrl: "http://factory.test",
+    token: "t",
+    fetch: async (url, init) => {
+      calls.push({ path: url.pathname, name: url.searchParams.get("name"), type: init.headers["content-type"], body: init.body });
+      return url.pathname.endsWith("/attachments")
+        ? Response.json({ attachment: { id: `id-${calls.length}` } }, { status: 201 })
+        : Response.json({ taskId: "t", engineeringRunId: "r", enqueued: true, cursor: null }, { status: 202 });
+    },
+  });
+  const { io } = recorder();
+  const attach = [
+    { name: "a.png", bytes: Buffer.from("one") },
+    { name: "b.log", bytes: Buffer.from("two") },
+  ];
+  assert.equal(await submitCommand(api, io, { repo: REPO, title: "t", description: "d", attach }), 0);
+  assert.deepEqual(calls.map((c) => [c.path, c.name, c.type]), [
+    ["/v1/tasks/attachments", "a.png", "application/octet-stream"],
+    ["/v1/tasks/attachments", "b.log", "application/octet-stream"],
+    ["/v1/tasks", null, "application/json"],
+  ]);
+  assert.equal(Buffer.from(calls[0].body).toString(), "one");
+  const submitted = JSON.parse(calls[2].body);
+  assert.deepEqual(submitted.attachments, ["id-1", "id-2"]);
+  assert.equal("attach" in submitted, false);
+});

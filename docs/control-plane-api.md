@@ -186,7 +186,8 @@ Nothing in the policy, a role or a token can switch the verifier off: no permiss
 | `GET /v1/metrics` | The ADR-0013 views, nulls intact. |
 | `GET /v1/repositories` | Repositories Windkeel can work against, with each one's open-run count. |
 | `GET /v1/tasks` | `?repository=` `?status=` `?source=` |
-| `GET /v1/tasks/{id}` | Criteria, with provenance lifted out. |
+| `GET /v1/tasks/{id}` | Criteria, with provenance lifted out, and `attachments`: `{ id, name, mediaType, bytes, uploadedAt, expired }` in the order they were attached. |
+| `GET /v1/tasks/{id}/attachments/{attachmentId}` | The file. PNG, JPEG, GIF and WebP are served inline; everything else is a download. `410 attachment_expired` once retention has deleted it. |
 | `GET /v1/tasks/{id}/runs` | Every run of one task. |
 | `GET /v1/runs` | `?task=` `?repository=` `?batch=` (or `?batch_id=`) `?status=` — one state, or several comma-separated (`?status=WAITING_FOR_APPROVAL,BLOCKED`) |
 | `GET /v1/runs/{id}` | The run report, plus the feed cursor to follow from, and `modelConfig`: the models intake froze the run to (below), or null before intake and on runs older than M9. |
@@ -234,8 +235,9 @@ again" for something already done would make it mean nothing.
 
 | | |
 |---|---|
-| `POST /v1/tasks` | `{ repositoryId, title, description, riskLevel?, spendCapUsd?, wallClockCapSeconds?, models?, mode?, playbook? }` — writes the task and its run, and hands the run to the workflow. `models` is the task's layer of [model policy](#model-policy). `mode` is `autonomous` or `pair` ([take over](#take-over-hand-back-submit), behind `WINDKEEL_TAKEOVER`). `playbook` is a slug or id ([playbooks.md](playbooks.md)), snapshotted onto the task; `404 unknown_playbook` when there is none. Optional `Idempotency-Key` header, below. |
-| `POST /v1/runs` | `{ taskId, spendCapUsd?, wallClockCapSeconds?, models? }` — refused `409` while any run of that task is live, except one still in `CREATED`, which is handed over again rather than duplicated (not when `models` is given: that run would not be this request's). `models` is *Run again with…*: see [model policy](#model-policy). |
+| `POST /v1/tasks` | `{ repositoryId, title, description, riskLevel?, spendCapUsd?, wallClockCapSeconds?, models?, mode?, playbook?, attachments? }` — writes the task and its run, and hands the run to the workflow. `models` is the task's layer of [model policy](#model-policy). `mode` is `autonomous` or `pair` ([take over](#take-over-hand-back-submit), behind `WINDKEEL_TAKEOVER`). `playbook` is a slug or id ([playbooks.md](playbooks.md)), snapshotted onto the task; `404 unknown_playbook` when there is none. `attachments` is up to 10 ids from the row below; `422 attachment_unavailable` when one is unknown, already used or over a day old. Optional `Idempotency-Key` header, below. |
+| `POST /v1/tasks/attachments?name=…` | The file's raw bytes as the body, up to 4 MB, sent as `application/octet-stream` — **`201`** with `{ attachment }`. Attach it by passing its id to `POST /v1/tasks`; the type is read from the bytes. The maker sees it and the verifier does not ([ADR-0045](adr/0045-task-attachments-are-part-of-the-request-and-reach-only-the-maker.md)). |
+| `POST /v1/runs` | `{ taskId, spendCapUsd?, wallClockCapSeconds?, models? }` — refused `409` while any run of that task is live, except one still in `CREATED`, which is handed over again rather than duplicated (not when `models` is given: that run would not be this request's). `models` is *Run again with…*: see [model policy](#model-policy). `409 attachments_expired` when the task's files are gone. |
 | `POST /v1/runs/{id}/approve` | Same mechanism as `/windkeel approve`. |
 | `POST /v1/runs/{id}/cancel` | `{ reason? }` — same mechanism as `/windkeel cancel`. |
 | `POST /v1/runs/{id}/fix` | `{ notes?, lineNotes?: [{ path, line \| null, body }] }` (at most 50 line notes, kept as review feedback) — same as `/windkeel fix` on the pull request (ADR-0043): a follow-up run starts from the PR head with the unaddressed review feedback, and pushes to the same PR once verified. `202 { engineeringRunId, supersededRunId }` (the new run); `409 not_waiting` unless the run is `WAITING_FOR_HUMAN`, `409 nothing_to_fix` with no feedback and no notes, `409 no_pull_request`. |

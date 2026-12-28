@@ -78,6 +78,8 @@ export interface ApiDeps {
 
   makerScreenshots?: import("./screenshots.js").MakerScreenshotStore | undefined;
 
+  attachments?: import("@windkeel/factory/runs").AttachmentObjects | undefined;
+
   integrationTokens?: ProviderTokenSource | undefined;
 
   webhookSigningKey?: (() => string | undefined) | undefined;

@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { ApiError, createTask, loadModelPicker } from "../../../../lib/api.ts";
+import { attachmentIdsFromForm } from "../../../../lib/attachments.ts";
 import { modelsFromForm } from "../../../../lib/model-picker.ts";
 
 export type FileTaskState = { error: string | null; field: "change" | "repository" | "link" | "model" | null };
@@ -29,6 +30,8 @@ export async function fileTask(_prev: FileTaskState, form: FormData): Promise<Fi
   const picked = form.has("model") ? modelsFromForm(form, await loadModelPicker()) : { models: null };
   if ("problem" in picked) return { field: "model", error: picked.problem };
 
+  const attachments = attachmentIdsFromForm(form);
+
   let runId: string;
   try {
     const res = await createTask({
@@ -39,6 +42,7 @@ export async function fileTask(_prev: FileTaskState, form: FormData): Promise<Fi
       ...(picked.models ? { models: picked.models } : {}),
       ...(mode === "pair" || mode === "autonomous" ? { mode } : {}),
       ...(playbook ? { playbook } : {}),
+      ...(attachments.length ? { attachments } : {}),
     });
     runId = res.engineeringRunId;
   } catch (err) {

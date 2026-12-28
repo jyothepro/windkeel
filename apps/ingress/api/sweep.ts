@@ -299,6 +299,7 @@ export default async function handler(
             pruned: retention.prunedIds.length,
             capturesPruned: retention.capturePrunedRunIds.length,
             makerScreenshotsPruned: retention.makerScreenshotsPruned,
+            attachmentsPruned: retention.attachmentsPruned,
           }
         : {}),
     });

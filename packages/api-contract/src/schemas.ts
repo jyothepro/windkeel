@@ -118,7 +118,18 @@ export const TaskRowSchema = z.object({
 });
 export type TaskRow = z.infer<typeof TaskRowSchema>;
 
+export const TaskAttachmentSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  mediaType: z.string(),
+  bytes: z.number(),
+  uploadedAt: z.string(),
+  expired: z.boolean(),
+});
+export type TaskAttachment = z.infer<typeof TaskAttachmentSchema>;
+
 export const TaskSchema = TaskRowSchema.extend({
+  attachments: z.array(TaskAttachmentSchema),
   criteria: z.object({
     provenance: CriteriaProvenanceSchema,
     generatedBy: z.string().nullable(),

@@ -39,6 +39,7 @@ import {
   preservedNote,
   gitCredentialInstallerFor,
 } from "./candidate-capture.js";
+import { AttachmentsUnavailableError, placeTaskAttachments, type SandboxAttachment } from "../../task-attachments.js";
 import { buildMakerPrompt } from "./implementing-prompt.js";
 import { followUpFeedback, renderFollowUpSection } from "../../review-fix.js";
 
@@ -163,6 +164,18 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
     if (!acquired.session) return ends(acquired.outcome);
     session = acquired.session;
   } else {
+    let attachments: SandboxAttachment[];
+    try {
+      attachments = await placeTaskAttachments(pool, { taskId: task.id, handle, storage: deps.evidence });
+    } catch (error) {
+      if (!(error instanceof AttachmentsUnavailableError)) throw error;
+      await updateAgentRun(pool, agentRun.id, {
+        completedAt: new Date(),
+        result: { outcome: "failed", error: error.message, phase: "attachments" },
+        modelCost: 0,
+      });
+      return ends({ kind: "transition", to: "FAILED", reason: error.message, stopReason: "error" });
+    }
 
     await saveSessionProgress(pool, {
       agentRunId: agentRun.id,
@@ -186,6 +199,7 @@ async function implement(stageDeps: StageDeps, context: StageContext): Promise<S
       browser?.status === "installed" && config.makerBrowser !== false
         ? { helper: browser.helper, startCommand: browser.startCommand, port: browser.port }
         : undefined,
+      attachments,
     );
     const followUp = (await requireRun(deps, engineeringRunId)).followUp;
     const prompt = followUp

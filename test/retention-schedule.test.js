@@ -252,7 +252,7 @@ test("start() sweeps immediately rather than waiting out the first interval", { 
       superseded.evidencePackageRef,
     ]);
     assert.deepEqual(logs, [
-      { message: "retention sweep completed", pruned: 1, capturesPruned: 0, makerScreenshotsPruned: 0, interrupted: false },
+      { message: "retention sweep completed", pruned: 1, capturesPruned: 0, makerScreenshotsPruned: 0, attachmentsPruned: 0, interrupted: false },
     ]);
     assert.equal((await getVerificationRun(pool, superseded.id)).evidencePackageRef, null);
   });
@@ -299,7 +299,7 @@ test("the same tick prunes expired captures under the same lock, and its log lin
     assert.equal((await getRunCapture(pool, inWindow)).prunedAt, null);
     assert.deepEqual(
       logs,
-      [{ message: "retention sweep completed", pruned: 2, capturesPruned: 1, makerScreenshotsPruned: 0, interrupted: false }],
+      [{ message: "retention sweep completed", pruned: 2, capturesPruned: 1, makerScreenshotsPruned: 0, attachmentsPruned: 0, interrupted: false }],
       "the log line reports how many captures were pruned",
     );
   });
@@ -346,7 +346,7 @@ test("the same tick prunes expired maker screenshots after captures, and its log
     assert.equal(keys.at(-1), `maker-browser/${expired}`, "screenshots are swept after evidence and captures");
     assert.deepEqual(
       logs,
-      [{ message: "retention sweep completed", pruned: 2, capturesPruned: 0, makerScreenshotsPruned: 2, interrupted: false }],
+      [{ message: "retention sweep completed", pruned: 2, capturesPruned: 0, makerScreenshotsPruned: 2, attachmentsPruned: 0, interrupted: false }],
       "the log line reports how many screenshots were pruned",
     );
   });

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Pool } from "pg";
@@ -20,6 +21,8 @@ import { WorkerSessionRegistry } from "../dist/factory/workflow/session-registry
 import { createProvisioningHandler } from "../dist/factory/workflow/handlers/provisioning.js";
 import { createImplementingHandler } from "../dist/factory/workflow/handlers/implementing.js";
 import { GRANT_REVOKED_REASON, withRepositoryGrant } from "../dist/factory/workflow/repository-grant-gate.js";
+import { attachmentObjects, bindTaskAttachments, uploadTaskAttachment } from "../dist/factory/task-attachments.js";
+import { MemoryStorage } from "./memory-storage.js";
 import { bareFixtureRepo, seedFixtureRepository, TEST_POOL } from "./helpers.js";
 import { createMigratedDatabase, dropMigratedDatabase } from "./migrated-db.js";
 
@@ -224,6 +227,7 @@ async function withHarness(fn, options = {}) {
       worker,
       registry,
       sessions: new WorkerSessionRegistry(),
+      ...(options.evidence ? { evidence: options.evidence } : {}),
       config: {
         ...STAGE_CONFIG,
         ...(options.config ?? {}),
@@ -570,3 +574,67 @@ test(
     });
   },
 );
+
+/** Files on the run's task, uploaded and bound as `POST /v1/tasks` does it (ADR-0045). */
+async function attach(pool, runId, evidence, files) {
+  const { rows } = await pool.query(
+    "select t.id, t.organization_id from engineering_task t join engineering_run r on r.task_id = t.id where r.id = $1",
+    [runId],
+  );
+  const [{ id: taskId, organization_id: organizationId }] = rows;
+  const ids = [];
+  for (const [name, bytes] of files) {
+    const uploaded = await uploadTaskAttachment(pool, attachmentObjects(evidence.storage, evidence.bucket), { organizationId, principalId: null, name, bytes });
+    ids.push(uploaded.id);
+  }
+  await bindTaskAttachments(pool, { organizationId, taskId, ids });
+}
+
+test("a task's attached files reach the maker's sandbox, are named in its prompt, and never reach the candidate", { skip }, async () => {
+  const evidence = { storage: new MemoryStorage(), bucket: "bucket" };
+  await withHarness(
+    async ({ pool, provider, runId, worker, registry, remote }) => {
+      const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+      await attach(pool, runId, evidence, [["Mock up \u00e9.png", png], ["../../server.log", Buffer.from("boom\n")]]);
+
+      await provider.startRun(runId);
+      await provider.drain();
+      assert.deepEqual(await transitions(pool, runId), ["PROVISIONING->IMPLEMENTING", "IMPLEMENTING->VERIFYING"]);
+
+      const { prompt } = worker.calls.find((c) => c.type === "start");
+      const paths = [...prompt.matchAll(/^- `([^`]+)` \(/gm)].map((m) => m[1]);
+      assert.equal(paths.length, 2);
+      const [workspace] = await listWorkspaces(pool, runId);
+      const handle = registry.get(workspace.id);
+      assert.deepEqual(await handle.readFile(paths[0]), png);
+      assert.equal((await handle.readFile(paths[1])).toString(), "boom\n");
+      assert.ok(paths[1].endsWith("/2-server.log"), "a name never becomes a path");
+      for (const path of paths) assert.ok(!path.startsWith(handle.checkoutPath), "outside the checkout");
+
+      const [agentRun] = await listAgentRuns(pool, runId);
+      const files = execFileSync("git", ["-C", remote.bare, "ls-tree", "-r", "--name-only", agentRun.result.candidate.candidateSha], { encoding: "utf8" });
+      assert.doesNotMatch(files, /server\.log|Mock/);
+    },
+    { evidence },
+  );
+});
+
+test("a run whose attached file cannot be read fails and says which file, without starting the agent", { skip }, async () => {
+  const evidence = { storage: new MemoryStorage(), bucket: "bucket" };
+  await withHarness(
+    async ({ pool, provider, runId, worker }) => {
+      await attach(pool, runId, evidence, [["mockup.txt", Buffer.from("x")]]);
+      evidence.storage.objects.clear();
+      await provider.startRun(runId);
+      await provider.drain();
+      assert.equal(worker.calls.filter((c) => c.type === "start").length, 0);
+      const { rows } = await pool.query(
+        "select to_state, reason from run_state_transition where engineering_run_id = $1 order by at desc, id desc limit 1",
+        [runId],
+      );
+      assert.equal(rows[0].to_state, "FAILED");
+      assert.match(rows[0].reason, /"mockup\.txt" could not be read/);
+    },
+    { evidence },
+  );
+});

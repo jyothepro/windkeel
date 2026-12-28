@@ -5,6 +5,7 @@ import {
   RepositorySecretSchema,
   RepositorySummarySchema,
   RunSummarySchema,
+  TaskAttachmentSchema,
   TaskRowSchema,
   TaskSchema,
 } from "./schemas.js";
@@ -125,7 +126,9 @@ export const routeResponses = {
 
   tasks: list(TaskRowSchema),
   createTask: RunStarted,
+  uploadTaskAttachment: z.object({ attachment: TaskAttachmentSchema }),
   task: TaskSchema,
+  taskAttachmentFile: fileRoute,
   taskRuns: list(RunSummarySchema),
   runs: list(RunSummarySchema),
   runChanges: RunChanges,

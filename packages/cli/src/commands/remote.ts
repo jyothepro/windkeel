@@ -70,7 +70,7 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
   windkeel submit --repo <uuid|owner/name> --title <text> --description <text|@file>
                [--criteria <file>] [--risk low|medium|high] [--spend-cap <usd>]
                [--wall-clock <seconds>] [--maker-model <model>] [--checker-model <model>]
-               [--playbook <slug>]
+               [--playbook <slug>] [--attach <file>[,<file>…]]
       Create a task and start its run (also spelled "windkeel task create"). Acceptance
       criteria are extracted from the description exactly as the GitHub label path does;
       a description with none takes the generation-then-approval route. --criteria
@@ -81,7 +81,9 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
       inherited from that policy. The run is refused at intake if the pair is not
       independent. --playbook <slug> files the task under a playbook ("windkeel playbook
       list"): its instructions go to the maker and its checks and criteria are added to
-      verification, never in place of the task's own.
+      verification, never in place of the task's own. --attach gives the maker files to
+      work from (screenshots, mockups, logs): up to 10, 4 MB each. The verifier does not
+      see them, so anything that must be true still belongs in the criteria.
 
   windkeel playbook list [--json]
   windkeel playbook show <slug-or-id> [--json]
@@ -556,6 +558,7 @@ export interface SubmitSpec {
   wallClockCapSeconds?: number;
   models?: { maker?: string; checker?: string };
   playbook?: string;
+  attach?: Array<{ name: string; bytes: Uint8Array }>;
 }
 
 export async function submitCommand(api: WindkeelApi, io: RemoteIo, spec: SubmitSpec): Promise<number> {
@@ -567,8 +570,13 @@ export async function submitCommand(api: WindkeelApi, io: RemoteIo, spec: Submit
     );
     return 1;
   }
-  const { repo: _repo, ...rest } = spec;
-  return reportAck(io, () => api.submitTask({ ...rest, repositoryId }), "Submitted");
+  const { repo: _repo, attach = [], ...rest } = spec;
+  const submit = async () => {
+    const attachments: string[] = [];
+    for (const file of attach) attachments.push((await api.uploadTaskAttachment(file.name, file.bytes)).attachment.id);
+    return api.submitTask({ ...rest, repositoryId, ...(attachments.length ? { attachments } : {}) });
+  };
+  return reportAck(io, submit, "Submitted");
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

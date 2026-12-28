@@ -1,6 +1,6 @@
 
 
-import type { ErrorBody, Page } from "@windkeel/api-contract";
+import type { ErrorBody, Page, TaskAttachment } from "@windkeel/api-contract";
 import type { CredentialSource, ResolvedConfig } from "./credentials.js";
 import { MissingApiConfigError, resolveApiConfig } from "./credentials.js";
 import { ApiDisabledError, ApiError, fieldOf, safeJson } from "./errors.js";
@@ -189,9 +189,9 @@ export class WindkeelApi {
       method,
       headers: {
         ...(this.token === "" ? {} : { authorization: `Bearer ${this.token}` }),
-        ...(body === undefined ? {} : { "content-type": "application/json" }),
+        ...(body === undefined ? {} : { "content-type": body instanceof Uint8Array ? "application/octet-stream" : "application/json" }),
       },
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(body === undefined ? {} : { body: body instanceof Uint8Array ? new Uint8Array(body) : JSON.stringify(body) }),
 
       redirect: "manual",
     });
@@ -406,8 +406,14 @@ export class WindkeelApi {
     models?: { maker?: string | ModelChoiceInput; checker?: string | ModelChoiceInput };
 
     playbook?: string;
+
+    attachments?: string[];
   }) {
     return this.post<CommandAck>("/v1/tasks", spec);
+  }
+
+  uploadTaskAttachment(name: string, bytes: Uint8Array): Promise<{ attachment: TaskAttachment }> {
+    return this.request("POST", "/v1/tasks/attachments", { name }, bytes);
   }
 
   listRepositories(cursor?: string): Promise<Page<RepositoryView>> {

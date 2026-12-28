@@ -24,7 +24,7 @@ import {
   startPullRequestMerge,
 } from "@windkeel/factory/workflow";
 import { appPullRequestFacts } from "@windkeel/factory/github";
-import { mergeEnabledFromEnv } from "@windkeel/factory/runs";
+import { attachmentObjects, mergeEnabledFromEnv } from "@windkeel/factory/runs";
 import { allowLocalhostHttpFromEnv } from "@windkeel/factory/models";
 import {
   BillingConfigError,
@@ -51,7 +51,7 @@ const pool = functionPool(ingressConfig.databaseUrl, 2);
 
 primeSchemaCheck(pool);
 
-const { evidence, captures, makerScreenshots } = storagePorts();
+const { evidence, captures, makerScreenshots, attachments } = storagePorts();
 
 const integrationTokens = new VercelConnectTokenSource();
 
@@ -111,6 +111,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     modelEndpoint: { allowLocalhostHttp: allowLocalhostHttpFromEnv() },
     captures,
     makerScreenshots,
+    attachments,
 
     sandboxes: () => sandboxProviders(),
 
@@ -307,7 +308,7 @@ function storagePorts() {
   const endpoint = process.env["S3_ENDPOINT"];
   const accessKeyId = process.env["S3_ACCESS_KEY_ID"];
   const secretAccessKey = process.env["S3_SECRET_ACCESS_KEY"];
-  if (!endpoint || !accessKeyId || !secretAccessKey) return { evidence: undefined, captures: undefined, makerScreenshots: undefined };
+  if (!endpoint || !accessKeyId || !secretAccessKey) return { evidence: undefined, captures: undefined, makerScreenshots: undefined, attachments: undefined };
   const storage = new S3EvidenceStorage({
     endpoint,
     region: process.env["S3_REGION"] ?? "us-east-1",
@@ -345,5 +346,5 @@ function storagePorts() {
         },
       }
     : undefined;
-  return { evidence, captures, makerScreenshots };
+  return { evidence, captures, makerScreenshots, attachments: bucket ? attachmentObjects(storage, bucket) : undefined };
 }
