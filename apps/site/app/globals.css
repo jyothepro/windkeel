@@ -237,22 +237,6 @@
     height: 1px;
   }
 
-  .wind {
-    background-image:
-      linear-gradient(90deg, transparent, var(--color-border-subtle) 30%, transparent 70%),
-      linear-gradient(90deg, transparent 10%, var(--color-border-subtle) 50%, transparent 90%),
-      linear-gradient(90deg, transparent 30%, var(--color-border-subtle) 70%, transparent);
-    background-size:
-      70% 1px,
-      55% 1px,
-      60% 1px;
-    background-position:
-      0 30%,
-      100% 60%,
-      20% 90%;
-    background-repeat: no-repeat;
-  }
-
   .code {
     overflow-x: auto;
     padding: 1rem 1.125rem;

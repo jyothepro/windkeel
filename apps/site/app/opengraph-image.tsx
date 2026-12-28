@@ -1,6 +1,6 @@
 import { ImageResponse } from "next/og";
 
-export const alt = "Windkeel: agents write the code, Windkeel proves it.";
+export const alt = "Windkeel: a staff engineer for every engineer.";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -30,10 +30,10 @@ export default function OpengraphImage() {
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ fontSize: 76, fontWeight: 700, letterSpacing: -2, lineHeight: 1.05 }}>
-            Agents write the code. Windkeel proves it.
+            A staff engineer for every engineer.
           </div>
           <div style={{ fontSize: 30, color: "#a9adb6", lineHeight: 1.4 }}>
-            A maker agent writes the change. An independent verifier, in a fresh sandbox, decides whether it passes.
+            One agent builds it. A second agent checks it. A draft pull request lands with proof.
           </div>
         </div>
         <div style={{ display: "flex", height: 2, background: "linear-gradient(90deg, #6159e1, transparent)" }} />

@@ -5,83 +5,35 @@ import { Todo } from "./todo.tsx";
 const QUESTIONS: { value: string; question: string; answer: React.ReactNode }[] = [
   {
     value: "agents",
-    question: "Which agents and models does it use?",
-    answer: (
-      <p>
-        The maker is Codex, Claude Code or OpenCode, running the model you choose. The verifier uses a model from a
-        different vendor than the maker, so the agent that wrote the code is never the one grading it.
-      </p>
-    ),
+    question: "Which agents does it run?",
+    answer: <p>Codex, Claude Code or OpenCode write the code. The verifier always uses a different vendor.</p>,
   },
   {
     value: "merge",
-    question: "Do you merge pull requests for me?",
-    answer: (
-      <p>
-        No. Windkeel opens a draft pull request with its evidence package. A person reviews it and merges as
-        themselves. Windkeel never approves or merges on its own.
-      </p>
-    ),
+    question: "Does it merge for me?",
+    answer: <p>No. You get a draft pull request. You review it and merge as yourself.</p>,
   },
   {
     value: "fails",
-    question: "What happens if verification fails?",
+    question: "What if verification fails?",
     answer: (
       <p>
-        The maker gets the verifier&apos;s findings and repairs the change, then the verifier checks it again in a fresh
-        sandbox. This repeats within caps on attempts, spend and time. <Todo>confirm what you see when the caps run out</Todo>
+        The agent repairs the change and the verifier checks again, within caps on attempts, spend and time.{" "}
+        <Todo>confirm what you see when the caps run out</Todo>
       </p>
     ),
   },
   {
     value: "keys",
-    question: "Can I use my own model keys?",
-    answer: (
-      <p>
-        Yes. On Windkeel Cloud, bring your own model key and you pay for compute only. Windkeel Gate always runs in your
-        own CI with your own keys.
-      </p>
-    ),
-  },
-  {
-    value: "training",
-    question: "Is my code used to train models?",
-    answer: (
-      <p>
-        <Todo>needs an answer from the owner</Todo>
-      </p>
-    ),
+    question: "Can I use my own model key?",
+    answer: <p>Yes. Then you pay for sandbox compute only.</p>,
   },
   {
     value: "source-available",
     question: "Is it open source?",
     answer: (
       <p>
-        The source is public under PolyForm Noncommercial 1.0.0, so it is source-available rather than open source.
-        Windkeel Gate, a CLI and GitHub Action that verifies any pull request and writes the evidence package with no
-        servers, is free for personal and other noncommercial use. Commercial use needs a Cloud plan or a commercial
-        license. Windkeel Cloud, the managed factory and console, is a paid service.
-      </p>
-    ),
-  },
-  {
-    value: "credit",
-    question: "What does a credit buy?",
-    answer: (
-      <p>
-        One credit is US$0.01. Sandbox compute costs 2 credits a minute, for the maker and the verifier alike. AI on
-        Windkeel&apos;s models is billed at cost. Verification is metered like everything else and is never skipped to
-        save money.
-      </p>
-    ),
-  },
-  {
-    value: "name",
-    question: "Why do the commands say windkeel?",
-    answer: (
-      <p>
-        The CLI and the GitHub Action still carry the project&apos;s earlier name. The commands on this page are the real
-        ones, exactly as they are today.
+        Source-available under PolyForm Noncommercial 1.0.0. Gate is free for noncommercial use. Cloud is paid.
       </p>
     ),
   },

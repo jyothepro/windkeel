@@ -102,11 +102,11 @@ describe("keyboard", () => {
 
   test("FAQ items open with Enter", async () => {
     const { page, context } = await openPage(site, "/");
-    const trigger = page.getByRole("button", { name: "Do you merge pull requests for me?" });
+    const trigger = page.getByRole("button", { name: "Does it merge for me?" });
     await trigger.focus();
     await page.keyboard.press("Enter");
     assert.equal(await trigger.getAttribute("aria-expanded"), "true");
-    await page.getByText("Windkeel never approves or merges on its own").waitFor({ state: "visible" });
+    await page.getByText("You review it and merge as yourself").waitFor({ state: "visible" });
     await page.keyboard.press("Enter");
     assert.equal(await trigger.getAttribute("aria-expanded"), "false");
     await context.close();
@@ -114,11 +114,13 @@ describe("keyboard", () => {
 
   test("pricing switches between managed and own key with arrow keys", async () => {
     const { page, context } = await openPage(site, "/");
-    const managed = page.getByRole("radio", { name: "Windkeel models" });
-    await managed.focus();
-    await page.keyboard.press("ArrowRight");
-    assert.equal(await page.getByRole("radio", { name: "Your own model key" }).getAttribute("aria-checked"), "true");
+    const ownKey = page.getByRole("radio", { name: "Your own model key" });
+    assert.equal(await ownKey.getAttribute("aria-checked"), "true");
     await page.getByText("Up to 1,000 sandbox-minutes of compute.").waitFor({ state: "visible" });
+    await ownKey.focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.getByRole("radio", { name: "Windkeel models" }).getAttribute("aria-checked"), "true");
+    await page.getByRole("heading", { name: "Managed Max" }).waitFor({ state: "visible" });
     await context.close();
   });
 
