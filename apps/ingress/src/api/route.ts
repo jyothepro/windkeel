@@ -65,6 +65,7 @@ export type RouteName =
   | "sendRunMessage"
   | "approveRun"
   | "cancelRun"
+  | "fixRun"
   | "captureRun"
   | "runCapture"
   | "runCaptureFile"
@@ -242,6 +243,7 @@ export const ROUTES: readonly RouteDefinition[] = [
   { method: "POST", pattern: "/v1/runs/:runId/messages", name: "sendRunMessage", ...WRITE },
   { method: "POST", pattern: "/v1/runs/:runId/approve", name: "approveRun", ...WRITE, permission: "runs.approve" },
   { method: "POST", pattern: "/v1/runs/:runId/cancel", name: "cancelRun", ...WRITE },
+  { method: "POST", pattern: "/v1/runs/:runId/fix", name: "fixRun", ...WRITE },
   { method: "POST", pattern: "/v1/runs/:runId/capture", name: "captureRun", ...WRITE },
   { method: "GET", pattern: "/v1/runs/:runId/capture", name: "runCapture", ...READ },
   { method: "GET", pattern: "/v1/runs/:runId/capture/*path", name: "runCaptureFile", ...READ },

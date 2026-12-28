@@ -21,7 +21,7 @@ import {
 } from "../../repositories.js";
 import { getRepository, type Repository } from "../../repository-entity.js";
 import { measureHumanCommits, type HumanCommitCount } from "../../human-rework.js";
-import { issueNumberOf, runBranchFor } from "../branch.js";
+import { branchRunIdOf, issueNumberOf, runBranchFor } from "../branch.js";
 import type { StageContext, StageHandler, StageOutcome } from "../provider.js";
 import type { StageDeps } from "../stage-deps.js";
 import { makeChangesRequested } from "./human-editing.js";
@@ -59,7 +59,7 @@ async function contextFor(
     repository,
     ref: { owner: repository.owner, name: repository.name },
     issueNumber: issueNumberOf(task),
-    branch: runBranchFor(engineeringRunId, task),
+    branch: runBranchFor(branchRunIdOf(run, engineeringRunId), task),
     github: deps.github,
   };
 }

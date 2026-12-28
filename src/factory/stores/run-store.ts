@@ -31,13 +31,24 @@ export interface EngineeringRun {
   modelConfig: RunModelConfig | null;
 
   modelOverride: TaskModelOverride | null;
+
+  followUp: RunFollowUp | null;
+}
+
+export interface RunFollowUp {
+  followsRunId: string;
+  branchRunId: string;
+  pullNumber: number;
+  baseSha: string | null;
+  requestedBy: string;
+  notes: string | null;
 }
 
 export type NewEngineeringRun = Pick<
   EngineeringRun,
   "taskId" | "spendCapUsd" | "wallClockCapSeconds"
 > &
-  Partial<Pick<EngineeringRun, "selectedWorker" | "selectedModel" | "sandboxProvider" | "modelOverride">>;
+  Partial<Pick<EngineeringRun, "selectedWorker" | "selectedModel" | "sandboxProvider" | "modelOverride" | "followUp">>;
 
 function rowToRun(row: Record<string, unknown>): EngineeringRun {
   return {
@@ -61,6 +72,7 @@ function rowToRun(row: Record<string, unknown>): EngineeringRun {
     humanCommitsAfterPr: row.human_commits_after_pr as number | null,
     modelConfig: (row.model_config as RunModelConfig | null | undefined) ?? null,
     modelOverride: (row.model_override as TaskModelOverride | null | undefined) ?? null,
+    followUp: (row.follow_up as RunFollowUp | null | undefined) ?? null,
   };
 }
 
@@ -69,12 +81,16 @@ export async function insertEngineeringRun(
   run: NewEngineeringRun,
 ): Promise<EngineeringRun> {
 
-  const override = run.modelOverride ? JSON.stringify(run.modelOverride) : null;
+  const optional: Array<[string, string]> = [];
+  if (run.modelOverride) optional.push(["model_override", JSON.stringify(run.modelOverride)]);
+  if (run.followUp) optional.push(["follow_up", JSON.stringify(run.followUp)]);
+  const columns = optional.map(([column]) => `, ${column}`).join("");
+  const placeholders = optional.map((_, i) => `, $` + String(7 + i)).join("");
   const { rows } = await db.query(
     `insert into engineering_run
        (task_id, status, selected_worker, selected_model, sandbox_provider,
-        cost, spend_cap_usd, wall_clock_cap_seconds${override ? ", model_override" : ""})
-     values ($1, 'CREATED', $2, $3, $4, 0, $5, $6${override ? ", $7" : ""})
+        cost, spend_cap_usd, wall_clock_cap_seconds${columns})
+     values ($1, 'CREATED', $2, $3, $4, 0, $5, $6${placeholders})
      returning *`,
     [
       run.taskId,
@@ -83,7 +99,7 @@ export async function insertEngineeringRun(
       run.sandboxProvider ?? null,
       run.spendCapUsd,
       run.wallClockCapSeconds,
-      ...(override ? [override] : []),
+      ...optional.map(([, value]) => value),
     ],
   );
   return rowToRun(rows[0]);

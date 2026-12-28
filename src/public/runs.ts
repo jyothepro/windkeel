@@ -33,6 +33,14 @@ export {
   createTaskFromIssue,
 } from "../intake/issue-intake.js";
 export {
+  ReviewFixOutcome,
+  findFixableRun,
+  pullRequestRepository,
+  recordReviewFeedback,
+  requestReviewFix,
+  supersededReason,
+} from "../factory/review-fix.js";
+export {
   getMakerScreenshot,
   isPng,
   listMakerScreenshots,

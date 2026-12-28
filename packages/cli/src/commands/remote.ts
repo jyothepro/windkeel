@@ -29,6 +29,12 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
   windkeel cancel <run-id> [--reason <text>]
       The same two commands as "/windkeel approve" and "/windkeel cancel" in a GitHub comment.
 
+  windkeel fix <run-id> [<what to change>]
+      The same as "/windkeel fix" on the pull request: a follow-up run starts from the
+      pull request's head, addresses the review feedback not yet addressed (and what you
+      add here), is verified again, and pushes to the same pull request. Only for a run
+      waiting for review.
+
   windkeel say <run-id> <message> [--at <path>[:<line>[-<end>]]]
       Queue guidance for a live maker. With --at it is a comment on that place in the
       change (a file, a line, or a range of lines), as if left on the diff. It may change *how* the work is done, never *what*
@@ -416,6 +422,10 @@ export function parseAnchorFlag(value: string): GuidanceAnchorInput | null {
   if (match[3] !== undefined) anchor.endLine = Number(match[3]);
   if (anchor.line === 0 || (anchor.endLine !== undefined && anchor.line !== undefined && anchor.endLine < anchor.line)) return null;
   return anchor;
+}
+
+export async function fixCommand(api: WindkeelApi, io: RemoteIo, runId: string, notes?: string): Promise<number> {
+  return reportAck(io, () => api.fix(runId, notes), "Fixing review feedback in follow-up run");
 }
 
 export async function sayCommand(

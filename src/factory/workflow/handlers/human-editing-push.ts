@@ -20,7 +20,7 @@ import { assertSafeGitConfig, hardenedGit } from "../../../sandbox/git-hardening
 import { SandboxGoneError, type SandboxHandle } from "../../../sandbox/provider.js";
 import type { StageDeps } from "../stage-deps.js";
 import { resolveRepositoryTarget } from "../repository-target.js";
-import { runBranchFor } from "../branch.js";
+import { branchRunIdOf, runBranchFor } from "../branch.js";
 import { acquireWorkspaceHandle } from "./attach-workspace.js";
 import { makerWorkspaceOf } from "./maker-workspace.js";
 import { continues, ends, type StageResult } from "./loop-exit.js";
@@ -53,7 +53,7 @@ export async function pushIntent(deps: StageDeps, session: HumanSession, intent:
   const run = await getEngineeringRun(pool, runId);
   const task = run ? await getEngineeringTask(pool, run.taskId) : null;
   const target = await resolveRepositoryTarget(pool, runId, config.repository);
-  const branch = runBranchFor(runId, task);
+  const branch = runBranchFor(branchRunIdOf(run, runId), task);
   const person = { githubId: session.githubUserId, login: session.githubLogin, name: session.displayName ?? undefined };
   const windkeel = { name: config.gitAuthorName, email: config.gitAuthorEmail };
 

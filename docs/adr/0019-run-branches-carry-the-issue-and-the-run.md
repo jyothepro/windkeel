@@ -1,6 +1,6 @@
 # ADR-0019: A run's branch names the issue *and* the run
 
-- Status: Accepted
+- Status: Accepted; amended by ADR-0043
 - Date: 2026-09-06
 
 ## Context

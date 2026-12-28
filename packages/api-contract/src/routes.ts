@@ -140,6 +140,7 @@ export const routeResponses = {
   sendRunMessage: RunCommandAccepted,
   approveRun: RunCommandAccepted,
   cancelRun: RunCommandAccepted,
+  fixRun: RunCommandAccepted.extend({ supersededRunId: id }),
   captureRun: CaptureRun,
   runCapture: RunCapture,
   runCaptureFile: redirectRoute,

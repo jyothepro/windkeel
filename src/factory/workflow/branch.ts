@@ -30,6 +30,13 @@ export function runBranchFor(
   return `windkeel/issue-${issueNumber}-${slugify(task?.title ?? "")}-${discriminator}`;
 }
 
+export function branchRunIdOf(
+  run: { id: string; followUp?: { branchRunId: string } | null } | null | undefined,
+  engineeringRunId: string,
+): string {
+  return run?.followUp?.branchRunId ?? run?.id ?? engineeringRunId;
+}
+
 export class UnsafePushError extends Error {
   constructor(message: string) {
     super(message);

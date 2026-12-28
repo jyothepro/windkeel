@@ -369,6 +369,10 @@ export class WindkeelApi {
     return this.post<CommandAck>(`/v1/runs/${runId}/cancel`, reason === undefined ? undefined : { reason });
   }
 
+  fix(runId: string, notes?: string) {
+    return this.post<CommandAck>(`/v1/runs/${runId}/fix`, notes === undefined ? {} : { notes });
+  }
+
   guide(runId: string, message: string, anchor?: GuidanceAnchorInput) {
     return this.post<CommandAck>(`/v1/runs/${runId}/messages`, anchor ? { message, anchor } : { message });
   }

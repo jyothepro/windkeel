@@ -124,7 +124,7 @@ export async function storeDiff(
       {
         engineering_run_id: options.engineeringRunId,
         candidate_sha: candidateSha,
-        working_branch: workingBranchFor(options.engineeringRunId),
+        working_branch: options.workspace.workingBranch ?? workingBranchFor(options.engineeringRunId),
         files_changed: diff.filesChanged,
         truncated: diff.truncated,
       },

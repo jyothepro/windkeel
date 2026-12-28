@@ -163,6 +163,13 @@ export interface RunCommandPort {
   enqueue(engineeringRunId: string): Promise<{ enqueued: boolean }>;
 
   wake?(engineeringRunId: string, intent: "takeover" | "submit" | "handback", actor: string): Promise<void>;
+
+  fix?(
+    engineeringRunId: string,
+    actor: string,
+    actorPrincipalId: string | null,
+    notes: string | null,
+  ): Promise<{ outcome: string; reason?: string; code?: string; followUpRunId?: string }>;
 }
 
 export interface GitHubUserLookup {

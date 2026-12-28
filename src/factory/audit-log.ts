@@ -77,6 +77,7 @@ export const AUDIT_ACTIONS = [
   "run.merged",
   "run.merge_failed",
   "run.pr_closed",
+  "run.fix_requested",
 
   "role.created",
   "role.updated",

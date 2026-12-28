@@ -21,6 +21,8 @@ Mechanical rules: `npm run arch:check`, `npm run invariant:check`.
 - **Candidate** — the maker's commits at `candidate_sha`; the only thing the verifier takes from the maker.
 - **Evidence package** — the verifier's sealed output (findings, criteria mapping, logs, `hashes.json`, DSSE envelope),
   stored in object storage, pointed to by `VerificationRun.evidence_package_ref`. Unsigned on the deployed path, and says so (ADR-0015, ADR-0022).
+- **Follow-up run** — a new run of a task, started by `/windkeel fix` on a run waiting for review, that starts from its pull
+  request's head with the unaddressed review feedback, is verified from the original base, and pushes to the same pull request (ADR-0043).
 - **Repair loop** — `VERIFYING → REPAIRING → VERIFYING`; the maker gets the engine's `RepairPacket`. Capped by risk tier,
   plus spend, wall-clock and stuck rails (ADR-0011, ADR-0017).
 - **Workspace** — a provisioned sandbox, `role: maker | verifier` (human workspaces: ADR-0029, proposed).

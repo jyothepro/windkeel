@@ -299,6 +299,10 @@ export async function cancelRun(id: string, reason?: string): Promise<Accepted> 
   return live() ? request("POST", `/runs/${encodeURIComponent(id)}/cancel`, { reason }) : fixtureRefusal();
 }
 
+export async function fixRun(id: string, notes?: string): Promise<Accepted> {
+  return live() ? request("POST", `/runs/${encodeURIComponent(id)}/fix`, notes ? { notes } : {}) : fixtureRefusal();
+}
+
 export async function sendGuidance(id: string, message: string, anchor?: GuidanceAnchor): Promise<Accepted> {
   return live() ? request("POST", `/runs/${encodeURIComponent(id)}/messages`, anchor ? { message, anchor } : { message }) : fixtureRefusal();
 }

@@ -1,6 +1,6 @@
 import { runInOrganization, runRepositoryGranted } from "@windkeel/factory/tenancy";
-import { GuidanceAnchorError, TERMINAL_STATES, parseGuidanceAnchor, type GuidanceAnchor } from "@windkeel/factory/runs";
-import { type ApiDeps, type ApiResult, type Scope, acted, auditAfter, badRequest, commandResult, conflict, notFound, repositoryNoLongerGranted, stringField } from "./common.js";
+import { FEED_START, GuidanceAnchorError, TERMINAL_STATES, parseGuidanceAnchor, type GuidanceAnchor } from "@windkeel/factory/runs";
+import { type ApiDeps, type ApiResult, type Scope, accepted, acted, auditAfter, badRequest, commandResult, conflict, currentCursor, notFound, repositoryNoLongerGranted, stringField } from "./common.js";
 
 export async function approveRun(deps: ApiDeps, scope: Scope, runId: string): Promise<ApiResult> {
   const exists = await runInOrganization(deps.pool, scope.organizationId, runId);
@@ -61,6 +61,20 @@ export async function sendRunMessage(
   }
   const result = await deps.control.message(runId, message, scope.actor, scope.principalId, anchor);
   return commandResult(deps, runId, result);
+}
+
+export async function fixRun(deps: ApiDeps, scope: Scope, runId: string, body: unknown): Promise<ApiResult> {
+  const exists = await runInOrganization(deps.pool, scope.organizationId, runId);
+  if (!exists) return notFound("run");
+  if (!(await runRepositoryGranted(deps.pool, runId))) return repositoryNoLongerGranted();
+  if (!deps.control.fix) return conflict("this deployment cannot start follow-up runs", "fix_unavailable");
+  const notes = stringField(body, "notes") ?? null;
+  const result = await deps.control.fix(runId, scope.actor, scope.principalId, notes);
+  if (result.outcome !== "fixing" || !result.followUpRunId) {
+    return conflict(result.reason ?? "the run cannot be fixed", result.code ?? "not_fixable");
+  }
+  const cursor = await currentCursor(deps.pool, result.followUpRunId, FEED_START);
+  return accepted({ engineeringRunId: result.followUpRunId, outcome: "fixing", cursor, supersededRunId: runId });
 }
 
 const MAKER_LISTENING: ReadonlySet<string> = new Set(["IMPLEMENTING", "REPAIRING", "VERIFYING"]);

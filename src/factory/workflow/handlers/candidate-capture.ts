@@ -1,7 +1,7 @@
 
 
 import { runInExecutionPhase } from "../../../sandbox/lifecycle.js";
-import { UnsafePushError as UnsafePushErrorImpl, assertRunBranch as assertRunBranchImpl, runBranchFor } from "../branch.js";
+import { UnsafePushError as UnsafePushErrorImpl, assertRunBranch as assertRunBranchImpl, branchRunIdOf, runBranchFor } from "../branch.js";
 import type { CredentialBrokerRule, SandboxHandle } from "../../../sandbox/provider.js";
 import {
   installGitCredential,
@@ -14,7 +14,7 @@ import { resolveRepositoryContext } from "../repository-target.js";
 import type { StageDeps } from "../stage-deps.js";
 import type { WorkerDiff } from "../../../worker/adapter.js";
 import type { EvidenceStorage } from "../../evidence-storage.js";
-import { updateWorkspace, type Workspace } from "../../repositories.js";
+import { getEngineeringRun as getRunForBranch, updateWorkspace, type Workspace } from "../../repositories.js";
 import { MAKER_BROWSER_OUT_DIR } from "../../../sandbox/maker-browser/install.js";
 import {
   assertOk,
@@ -149,12 +149,13 @@ export async function captureCandidate(
     );
   }
 
-  const branch = runBranchFor(engineeringRunId, options.task ?? null);
-  assertRunBranchImpl(branch, engineeringRunId, options.task ?? null);
+  const branchOwner = branchRunIdOf(await getRunForBranch(pool, engineeringRunId), engineeringRunId);
+  const branch = runBranchFor(branchOwner, options.task ?? null);
+  assertRunBranchImpl(branch, branchOwner, options.task ?? null);
   const mode: CaptureMode = options.mode ?? "create";
 
   if (mode === "create" && workspace.workingBranch) {
-    assertRunBranchImpl(workspace.workingBranch, engineeringRunId, options.task ?? null);
+    assertRunBranchImpl(workspace.workingBranch, branchOwner, options.task ?? null);
     const sha = await revParse(options, workspace.workingBranch);
     return {
       candidateSha: sha,

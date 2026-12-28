@@ -6,6 +6,7 @@ import {
   attemptsCommand,
   cancelCommand,
   consoleIo,
+  fixCommand,
   deleteSecretCommand,
   messagesCommand,
   queueCommand,
@@ -462,6 +463,7 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
       case "attempts":
       case "approve":
       case "cancel":
+      case "fix":
       case "say":
       case "messages": {
         const runId = args.positional[0];
@@ -475,6 +477,10 @@ export async function runRemoteCommand(command: string, args: Args): Promise<num
         if (command === "approve") return await approveCommand(api, consoleIo, runId);
         if (command === "cancel") {
           return await cancelCommand(api, consoleIo, runId, stringFlag(args, "reason"));
+        }
+        if (command === "fix") {
+          const notes = args.positional.slice(1).join(" ").trim();
+          return await fixCommand(api, consoleIo, runId, notes === "" ? undefined : notes);
         }
         if (command === "say") {
 
