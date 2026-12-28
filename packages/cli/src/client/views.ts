@@ -233,6 +233,8 @@ export interface RunSummary {
   stopReason: string | null;
   cost: number;
   prNumber: number | null;
+  repositoryId?: string;
+  prMergedAt?: string | null;
 }
 
 export interface GuidanceAnchorInput {

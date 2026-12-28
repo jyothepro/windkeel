@@ -146,6 +146,7 @@ const REMOTE_COMMANDS = new Set([
   "queue",
   "show",
   "watch",
+  "checkout",
   "attempts",
   "approve",
   "cancel",

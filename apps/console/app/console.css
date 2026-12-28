@@ -976,3 +976,16 @@
 .console-compare__marks { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
 .console-compare [data-verdict="pass"] { color: var(--color-diff-add-text); }
 .console-compare [data-verdict="fail"] { color: var(--color-diff-remove-text); }
+
+.console-checkout > summary {
+  cursor: pointer;
+}
+
+.console-checkout[open] {
+  flex-basis: 100%;
+  padding-top: var(--space-2);
+}
+
+.console-checkout code {
+  overflow-wrap: anywhere;
+}

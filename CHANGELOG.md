@@ -10,6 +10,9 @@ The factory and the managed service are versioned by deployment, not here.
 - `windkeel say <run-id> <message> --at <path>[:<line>[-<end>]]` leaves a line comment: guidance
   tied to a file, a line or a range of the run's change. `windkeel messages` shows where each
   comment was left. The MCP `windkeel_guide` tool takes the same `anchor`.
+- `windkeel checkout <run-id>` puts a run's pull request into a git worktree beside the clone
+  you are in, on `windkeel/pr-<n>`, and says when the head is no longer the verified commit.
+  `--print` prints the git commands instead.
 
 ## 0.2.0 — first public release
 

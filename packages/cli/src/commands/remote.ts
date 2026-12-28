@@ -16,6 +16,12 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
       happens. Resumes from a cursor, so a dropped connection costs nothing. Exit 1 if
       the run ends in a state that is not a clean completion.
 
+  windkeel checkout <run-id> [--dir <path>] [--print]
+      Put a run's pull request into a git worktree beside the clone you are in, on a
+      local branch named windkeel/pr-<n>, to read, run or edit in your own editor. Says
+      so when the pull request's head is no longer the commit Windkeel verified. --print
+      prints the git commands instead of running them.
+
   windkeel attempts <run-id> [--json]
       The repair history: candidate, verdict, packet, next candidate, in order.
 

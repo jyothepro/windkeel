@@ -32,6 +32,7 @@ windkeel runs
 windkeel submit --repo owner/name --title "…" --description @task.md   # file a task; its run starts
 windkeel watch <run-id>
 windkeel show <run-id>                                 # the run report
+windkeel checkout <run-id>                             # the run's PR in a git worktree beside this clone
 windkeel logout                                        # revokes the token, then deletes the file
 ```
 

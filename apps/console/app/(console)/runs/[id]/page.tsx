@@ -42,6 +42,8 @@ import {
 import { snapshotLine } from "../../../../lib/models.ts";
 import { decisionFor } from "../../../../lib/decision.ts";
 import { mergeFacts } from "../../../../lib/merge.ts";
+import { localCheckout } from "../../../../lib/checkout.ts";
+import { CheckoutLocally } from "../../../../components/checkout-locally.tsx";
 import { shortSha, time } from "../../../../lib/format.ts";
 import {
   dotForRun,
@@ -259,6 +261,7 @@ function EvidenceTab({ runId, detail, view }: { runId: string; detail: RunDetail
 
 async function RunLinks({ runId, taskId }: { runId: string; taskId: string }) {
   const [pr, task, openable] = await Promise.all([pullRequestOf(runId, taskId), getTask(taskId), openableTabs()]);
+  const checkout = localCheckout(runId, pr.repo?.fullName, pr.summary?.prMergedAt ? null : pr.summary?.prNumber);
   return (
     <>
       {task ? <SourceBadge task={task} openable={openable} /> : null}
@@ -269,6 +272,7 @@ async function RunLinks({ runId, taskId }: { runId: string; taskId: string }) {
           pull request #{pr.summary.prNumber}
         </a>
       ) : null}
+      {checkout ? <CheckoutLocally checkout={checkout} /> : null}
     </>
   );
 }
