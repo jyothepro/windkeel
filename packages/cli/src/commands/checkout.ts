@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
+import { pullRequestHeadRef, scmLocation } from "@windkeel/api-contract";
 import type { WindkeelApi } from "../client/api.js";
 import type { RemoteIo } from "./remote.js";
 
@@ -7,6 +8,7 @@ export interface CheckoutTarget {
   runId: string;
   fullName: string;
   prNumber: number;
+  headRef: string;
   verifiedSha: string | null;
 }
 
@@ -24,7 +26,7 @@ export function checkoutPlan(target: CheckoutTarget, cwd: string, dir?: string):
     branch,
     dir: worktree,
     commands: [
-      ["git", "fetch", "origin", `+pull/${target.prNumber}/head:${branch}`],
+      ["git", "fetch", "origin", `+${target.headRef}:${branch}`],
       ["git", "worktree", "add", worktree, branch],
     ],
   };
@@ -35,8 +37,11 @@ export function shellLine(command: readonly string[]): string {
 }
 
 export function originMatches(originUrl: string, fullName: string): boolean {
-  const cleaned = originUrl.trim().replace(/\.git$/, "").replace(/\/$/, "");
-  return cleaned.toLowerCase().endsWith(`/${fullName.toLowerCase()}`) || cleaned.toLowerCase().endsWith(`:${fullName.toLowerCase()}`);
+  const cleaned = originUrl.trim().replace(/\.git$/, "").replace(/\/$/, "").toLowerCase();
+  const at = scmLocation(fullName);
+  const path = (at?.path ?? fullName).toLowerCase();
+  if (!cleaned.endsWith(`/${path}`) && !cleaned.endsWith(`:${path}`)) return false;
+  return !at || at.provider === "github" || cleaned.slice(0, -path.length - 1).split(/[/@:]/).includes(at.host.toLowerCase());
 }
 
 export interface Git {
@@ -70,8 +75,12 @@ export async function resolveCheckoutTarget(api: WindkeelApi, runId: string): Pr
   if (!summary.repositoryId) return { problem: `run ${runId} carries no repository id` };
   const repository = await findRepository(api, summary.repositoryId);
   if (!repository) return { problem: `repository ${summary.repositoryId} is not visible to this token` };
+  const headRef = pullRequestHeadRef(repository, summary.prNumber);
+  if (!headRef) {
+    return { problem: `${repository} is on Bitbucket, which has no pull request refs to fetch; check out the pull request's branch with git instead` };
+  }
   const verified = report.verifications?.find((v) => v.verdictOfRecord)?.candidateSha ?? null;
-  return { runId, fullName: repository, prNumber: summary.prNumber, verifiedSha: verified };
+  return { runId, fullName: repository, prNumber: summary.prNumber, headRef, verifiedSha: verified };
 }
 
 async function findRepository(api: WindkeelApi, repositoryId: string): Promise<string | null> {

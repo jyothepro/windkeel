@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { scmProviderOf } from "@windkeel/api-contract";
 import type { Pool, PoolClient } from "pg";
 import {
   findFixableRun,
@@ -46,7 +47,8 @@ export async function fixReviewFeedback(
       afterCommit: ref && pull && github ? () => refuse(github, ref, pull.pullNumber, found.reason) : NOTHING,
     };
   }
-  const ref = github ? await pullRequestRepository(deps.db, found.repositoryId) : null;
+  const repository = github ? await pullRequestRepository(deps.db, found.repositoryId) : null;
+  const ref = repository && scmProviderOf(repository) === "github" ? repository : null;
   const pullNumber = found.run.prNumber!;
   for (const note of request.lineNotes ?? []) {
     await recordReviewFeedback(deps.db, {

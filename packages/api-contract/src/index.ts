@@ -59,6 +59,8 @@ export type {
   ReportedAgentRun,
   ReportedRepairAttempt,
   ReportedVerification,
+  RepositoryConnection,
+  RepositoryConnectionWithSecret,
   RepositoryGrant,
   Role,
   McpServer,
@@ -81,5 +83,17 @@ export {
   isNonJsonRoute,
   routeResponses,
 } from "./routes.js";
+export {
+  SCM_NAMES,
+  issueWebUrl,
+  pullRequestDiffUrl,
+  pullRequestSegment,
+  pullRequestHeadRef,
+  pullRequestWebUrl,
+  scmLocation,
+  scmProviderOf,
+  splitFullName,
+} from "./repository-ref.js";
+export type { ScmProvider } from "./repository-ref.js";
 export { PERMISSIONS, PRESETS } from "./permissions.js";
 export type { Permission } from "./permissions.js";

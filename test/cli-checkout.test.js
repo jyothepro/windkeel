@@ -5,7 +5,7 @@ import { checkoutCommand, checkoutPlan, originMatches, shellLine } from "../pack
 const RUN = "aaaaaaaa-0000-0000-0000-000000000001";
 const VERIFIED = "c".repeat(40);
 
-function stubApi({ prNumber = 42, prMergedAt = null } = {}) {
+function stubApi({ prNumber = 42, prMergedAt = null, fullName = "acme/widgets" } = {}) {
   return {
     async getRun() {
       return { report: { task: { id: "task-1" }, verifications: [{ candidateSha: VERIFIED, verdictOfRecord: true }] } };
@@ -14,7 +14,7 @@ function stubApi({ prNumber = 42, prMergedAt = null } = {}) {
       return { items: [{ id: RUN, repositoryId: "repo-1", prNumber, prMergedAt, status: "WAITING_FOR_HUMAN" }] };
     },
     async listRepositories() {
-      return { items: [{ id: "repo-1", fullName: "acme/widgets" }], hasNextPage: false, endCursor: null };
+      return { items: [{ id: "repo-1", fullName }], hasNextPage: false, endCursor: null };
     },
   };
 }
@@ -39,7 +39,7 @@ function fakeGit({ origin = "git@github.com:acme/widgets.git", head = VERIFIED, 
 }
 
 test("the plan fetches the pull request head into its own branch and adds a worktree beside the clone", () => {
-  const plan = checkoutPlan({ runId: RUN, fullName: "acme/widgets", prNumber: 42, verifiedSha: null }, "/src/widgets");
+  const plan = checkoutPlan({ runId: RUN, fullName: "acme/widgets", prNumber: 42, headRef: "pull/42/head", verifiedSha: null }, "/src/widgets");
   assert.equal(plan.branch, "windkeel/pr-42");
   assert.equal(plan.dir, "/src/widgets-pr-42");
   assert.deepEqual(plan.commands.map(shellLine), [
@@ -52,6 +52,19 @@ test("origin matching accepts https and ssh remotes of the same repository only"
   assert.equal(originMatches("https://github.com/acme/widgets.git", "acme/widgets"), true);
   assert.equal(originMatches("git@github.com:Acme/Widgets.git", "acme/widgets"), true);
   assert.equal(originMatches("https://github.com/acme/widgets-fork", "acme/widgets"), false);
+  assert.equal(originMatches("git@gitlab.com:group/sub/app.git", "gitlab.com/group/sub/app"), true);
+  assert.equal(originMatches("https://gitlab.com/group/sub/app.git", "gitlab.com/group/sub/app"), true);
+  assert.equal(originMatches("ssh://git@gitlab.example.com:2222/group/app.git", "gitlab.example.com/group/app"), true);
+  assert.equal(originMatches("https://github.com/group/app.git", "gitlab.com/group/app"), false);
+});
+
+test("a GitLab run fetches the merge request's ref, and a Bitbucket run says it has none", async () => {
+  const gitlab = collect();
+  assert.equal(await checkoutCommand(stubApi({ fullName: "gitlab.com/group/app" }), gitlab.io, RUN, { cwd: "/src/app", print: true }), 0);
+  assert.ok(gitlab.lines.includes("git fetch origin +merge-requests/42/head:windkeel/pr-42"));
+  const bitbucket = collect();
+  assert.equal(await checkoutCommand(stubApi({ fullName: "bitbucket.org/team/app" }), bitbucket.io, RUN, { print: true }), 1);
+  assert.match(bitbucket.lines[0], /Bitbucket, which has no pull request refs/);
 });
 
 test("checkout runs the plan and says the head is the verified commit", async () => {

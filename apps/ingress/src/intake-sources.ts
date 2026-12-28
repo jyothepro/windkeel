@@ -6,6 +6,7 @@ import { webhookSigningKeyFromEnv } from "@windkeel/factory/intake";
 import { registerLinearIntakeSource } from "./linear-intake.js";
 import { registerJiraIntakeSource } from "./jira-intake.js";
 import { registerSlackIntakeSource } from "./slack-intake.js";
+import { registerScmIntakeSources } from "./scm-intake.js";
 import { registerSentryIntakeSource } from "./sentry-intake.js";
 import { intakeStartRun as startRun } from "./intake-enqueuer.js";
 
@@ -16,4 +17,5 @@ export function registerDeploymentIntakeSources(): void {
   registerJiraIntakeSource();
   registerSlackIntakeSource();
   registerSentryIntakeSource();
+  registerScmIntakeSources();
 }

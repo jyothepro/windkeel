@@ -9,7 +9,7 @@ import {
   type HumanWorkspaceProvider,
 } from "./human-workspace.js";
 import { HUMAN_WORKSPACE_SERVER_FILES, type HumanWorkspaceServerFile } from "./human-workspace-server-files.js";
-import { installPhasePolicy } from "./network-phase.js";
+import { installPhasePolicy, repositoryHosts } from "./network-phase.js";
 import { SandboxGoneError, type NetworkPolicy, type ProcessSweep, type SandboxUsage } from "./provider.js";
 import { STRAY_PROCESS_SWEEP } from "./vercel.js";
 
@@ -276,7 +276,7 @@ export class VercelHumanWorkspaceProvider implements HumanWorkspaceProvider {
       timeout: options.timeoutMs,
       ports: [HUMAN_WORKSPACE_PORT],
       persistent: true,
-      networkPolicy: { allow: [...(installPhasePolicy().allowedDomains ?? [])] },
+      networkPolicy: { allow: [...(installPhasePolicy({ extraHosts: repositoryHosts(options.repoUrl) }).allowedDomains ?? [])] },
       ...this.credentials,
     });
     return this.handleFor(sandbox);

@@ -15,6 +15,8 @@ import {
   knowledge,
   models,
   playbooks,
+  connectRepository,
+  disconnectRepository,
   createGrant,
   createInvitation,
   createRole,
@@ -124,6 +126,24 @@ export async function grantRepository(form: FormData): Promise<ActionResult> {
   const org = await currentOrganization(await getIdentity());
   if (!org) return { ok: false, message: "You're not in an organization." };
   return attempt(() => createGrant(org.id, repositoryId, form.get("intake") === "on"));
+}
+
+export async function connectHostedRepository(form: FormData): Promise<ActionResult> {
+  const text = (name: string) => String(form.get(name) ?? "").trim();
+  const input = {
+    url: text("url"),
+    apiToken: text("apiToken"),
+    pushToken: text("pushToken"),
+    readToken: text("readToken"),
+    intake: form.get("intake") === "on",
+  };
+  if (!input.url) return { ok: false, message: "Enter the repository's address." };
+  if (!input.apiToken || !input.pushToken || !input.readToken) return { ok: false, message: "All three tokens are needed." };
+  return inOrg((org) => attempt(async () => (await connectRepository(org.id, input)).secret));
+}
+
+export async function disconnectHostedRepository(connectionId: string): Promise<ActionResult> {
+  return inOrg((org) => attempt(() => disconnectRepository(org.id, connectionId)));
 }
 
 type Org = { id: string; permissions: string[] };

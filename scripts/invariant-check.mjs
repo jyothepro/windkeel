@@ -233,8 +233,9 @@ const KNOWLEDGE = /(^|\/)knowledge[^/]*$|(^|\/)run-knowledge|(^|\/)repo-digest/;
 {
   const f = [];
   const MERGE_FILE = "src/factory/user-merge.ts";
-  const MERGE = /pulls\/[^"'`]*\/merge\b/;
+  const MERGE = /(?:pulls|merge_requests|pullrequests)\/[^"'`]*\/merge\b/;
   const READY = /markPullRequestReadyForReview/;
+  const HOSTED_APPROVE = /(?:merge_requests|pullrequests)\/[^"'`]*\/approve\b/;
   const APPROVE = /\/reviews\b[\s\S]{0,200}["']APPROVE["']|["']APPROVE["'][\s\S]{0,200}\/reviews\b/;
   for (const dir of ["src", "apps/ingress/src", "packages"]) {
     for (const p of walk(join(root, dir))) {
@@ -242,7 +243,7 @@ const KNOWLEDGE = /(^|\/)knowledge[^/]*$|(^|\/)run-knowledge|(^|\/)repo-digest/;
       const src = readFileSync(p, "utf8");
       if (MERGE.test(src) && r !== MERGE_FILE) f.push(`${r} calls the merge endpoint (only ${MERGE_FILE} may, as the person)`);
       if (READY.test(src) && r !== MERGE_FILE && r !== "src/github/user-client.ts") f.push(`${r} marks a pull request ready`);
-      if (APPROVE.test(src)) f.push(`${r} submits an approving review`);
+      if (APPROVE.test(src) || HOSTED_APPROVE.test(src)) f.push(`${r} submits an approving review`);
     }
   }
   if (!existsSync(join(root, MERGE_FILE))) f.push(`${MERGE_FILE} missing (update this check if it moved)`);

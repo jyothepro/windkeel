@@ -1,6 +1,7 @@
 
 
 import type { Pool, PoolClient, QueryResult } from "pg";
+import { pullRequestWebUrl } from "@windkeel/api-contract";
 import type { RiskLevel } from "../factory/rails.js";
 import type { RunState } from "../factory/run-state-machine.js";
 import { isUuid } from "../factory/tenancy.js";
@@ -455,7 +456,7 @@ export async function batchDetail(
         ...item,
         run,
         cost: round(taskRuns.reduce((sum, r) => sum + r.cost, 0)),
-        pullRequestUrl: pr !== null ? `https://github.com/${item.repositoryFullName}/pull/${pr}` : null,
+        pullRequestUrl: pullRequestWebUrl(item.repositoryFullName, pr),
       };
     }),
   };

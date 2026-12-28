@@ -47,12 +47,13 @@ export interface GitHubNotifierDeps {
   pool: Pool;
   github: GitHubClient;
   log?: IntakeLog;
+  sourceType?: string;
 }
 
 export function createGitHubNotifier(deps: GitHubNotifierDeps): SourceNotifier {
   const log = deps.log ?? defaultLog;
   return {
-    sourceType: GITHUB_ISSUE_SOURCE,
+    sourceType: deps.sourceType ?? GITHUB_ISSUE_SOURCE,
     async notify(task: EngineeringTask, run: EngineeringRun, outcome: RunOutcome): Promise<void> {
       if (outcome.kind !== "state" || !GITHUB_NOTIFIED_STATES.has(outcome.state)) return;
       const number = issueNumberOf(task);

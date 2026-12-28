@@ -2,6 +2,7 @@ import type { Pool, PoolClient } from "pg";
 import { recordAuditEvent, withTransaction, type AuditAction, type AuditContext } from "@windkeel/factory/tenancy";
 import type { ErrorBody } from "@windkeel/api-contract";
 import { enabledHarnesses, type HarnessInfo } from "@windkeel/factory/runs";
+import type { ScmFetch } from "@windkeel/factory/repositories";
 import type { SchemaGuard } from "@windkeel/factory/ops";
 import type { TaskModelOverride } from "@windkeel/factory/models";
 import { type Permission } from "@windkeel/factory/tenancy";
@@ -83,6 +84,8 @@ export interface ApiDeps {
   integrationTokens?: ProviderTokenSource | undefined;
 
   webhookSigningKey?: (() => string | undefined) | undefined;
+
+  scmFetch?: ScmFetch | undefined;
 
   jiraWebhooks?:
     | {

@@ -207,13 +207,13 @@ async function publishCheckRun(ctx: RunContext): Promise<void> {
 
 async function upsertStickyComment(ctx: RunContext, pullNumber: number): Promise<void> {
   const body = renderEvidenceSummary(ctx.report);
-  const comments = await ctx.github.listIssueComments(ctx.ref, pullNumber);
+  const comments = await ctx.github.listIssueComments(ctx.ref, pullNumber, "pull_request");
   const sticky = findStickyComment(comments, ctx.report.engineeringRunId);
   if (sticky) {
     await ctx.github.updateIssueComment(ctx.ref, sticky.id, body);
     return;
   }
-  await ctx.github.createIssueComment(ctx.ref, pullNumber, body);
+  await ctx.github.createIssueComment(ctx.ref, pullNumber, body, "pull_request");
 }
 
 async function upsertMakerScreenshotsComment(deps: StageDeps, ctx: RunContext, pullNumber: number): Promise<void> {
@@ -225,13 +225,13 @@ async function upsertMakerScreenshotsComment(deps: StageDeps, ctx: RunContext, p
     screenshots,
     consoleUrl ? `${consoleUrl}/runs/${ctx.report.engineeringRunId}?tab=browser` : null,
   );
-  const comments = await ctx.github.listIssueComments(ctx.ref, pullNumber);
+  const comments = await ctx.github.listIssueComments(ctx.ref, pullNumber, "pull_request");
   const existing = findMakerScreenshotsComment(comments, ctx.report.engineeringRunId);
   if (existing) {
     if (existing.body !== body) await ctx.github.updateIssueComment(ctx.ref, existing.id, body);
     return;
   }
-  await ctx.github.createIssueComment(ctx.ref, pullNumber, body);
+  await ctx.github.createIssueComment(ctx.ref, pullNumber, body, "pull_request");
 }
 
 function prTitle(task: EngineeringTask): string {

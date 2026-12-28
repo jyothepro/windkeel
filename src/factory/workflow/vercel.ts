@@ -11,6 +11,7 @@ import { TERMINAL_STATES } from "../run-state-machine.js";
 import { assertBackingOwnsRun } from "./backing.js";
 import { claimBindingForStart, deleteUnstartedBinding, setBindingHandle } from "./stores/workflow-run-binding-store.js";
 import { PostgresRunStateStore } from "./run-state-store.js";
+import type { ScmIssueEvent } from "../../intake/scm-issue-event.js";
 import { STAGE_RUNNER_KEY, type StageRunner } from "./vercel-flow.js";
 import { UnknownRunError, type StartRunResult, type WorkflowProvider } from "./provider.js";
 import { VERCEL_WORKFLOW_PROVIDER_NAME, VercelWorkflowProviderCore } from "./vercel-provider-core.js";
@@ -75,6 +76,20 @@ export async function startSlackMentionFeedback(
   const execution = await start(
     { workflowId: SLACK_MENTION_FEEDBACK_WORKFLOW_ID },
     [deliveryKey],
+    options.world ? { world: options.world } : {},
+  );
+  return { executionId: execution.runId };
+}
+
+export const SCM_ISSUE_EVENT_WORKFLOW_ID = "workflow//./factory/workflow/scm-event-flow//orqonScmIssueEventFlow";
+
+export async function startScmIssueEvent(
+  event: ScmIssueEvent,
+  options: { world?: World } = {},
+): Promise<{ executionId: string }> {
+  const execution = await start(
+    { workflowId: SCM_ISSUE_EVENT_WORKFLOW_ID },
+    [event],
     options.world ? { world: options.world } : {},
   );
   return { executionId: execution.runId };

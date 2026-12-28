@@ -1,3 +1,4 @@
+import { pullRequestDiffUrl, pullRequestWebUrl } from "@windkeel/api-contract";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -90,7 +91,7 @@ const pullRequestOf = cache(async (runId: string, taskId: string) => {
   const [runsOfTask, repos] = await Promise.all([listRuns({ task: taskId }), listAllRepositories()]);
   const summary = runsOfTask.items.find((r) => r.id === runId) ?? null;
   const repo = repos.items.find((r) => r.id === summary?.repositoryId) ?? null;
-  const url = repo && summary?.prNumber ? `https://github.com/${repo.fullName}/pull/${summary.prNumber}` : null;
+  const url = repo && summary?.prNumber ? pullRequestWebUrl(repo.fullName, summary.prNumber) : null;
   return { summary, repo, url };
 });
 
@@ -375,7 +376,7 @@ async function Changes({ runId, taskId, state, commentable }: { runId: string; t
       {pr.url ? (
         <>
           {" "}
-          Read it on <a href={`${pr.url}/files`}>the pull request</a>.
+          Read it on <a href={pullRequestDiffUrl(pr.url)}>the pull request</a>.
         </>
       ) : null}
     </p>

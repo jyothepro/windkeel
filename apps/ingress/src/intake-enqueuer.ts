@@ -1,3 +1,4 @@
+import type { PullRequestSignaller } from "@windkeel/factory/runs";
 import { runEnqueuer, type RunEnqueuer } from "./windkeel-actions.js";
 
 export function intakeDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string {
@@ -8,7 +9,15 @@ export function intakeDatabaseUrl(env: NodeJS.ProcessEnv = process.env): string 
 
 let enqueuer: RunEnqueuer | null = null;
 
-export function intakeStartRun(engineeringRunId: string): Promise<{ enqueued: boolean }> {
+function intakeEnqueuer(): RunEnqueuer {
   enqueuer ??= runEnqueuer({ connectionString: intakeDatabaseUrl() });
-  return enqueuer.startRun(engineeringRunId);
+  return enqueuer;
 }
+
+export function intakeStartRun(engineeringRunId: string): Promise<{ enqueued: boolean }> {
+  return intakeEnqueuer().startRun(engineeringRunId);
+}
+
+export const intakeSignaller: PullRequestSignaller = {
+  signal: (engineeringRunId, signal) => intakeEnqueuer().signal(engineeringRunId, signal),
+};

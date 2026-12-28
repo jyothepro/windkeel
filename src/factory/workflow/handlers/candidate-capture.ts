@@ -1,3 +1,4 @@
+import { scmProviderOf } from "@windkeel/api-contract";
 
 
 import { runInExecutionPhase } from "../../../sandbox/lifecycle.js";
@@ -77,8 +78,17 @@ export async function gitCredentialsFor(
   return {
     broker: deps.gitCredentials.broker,
     repository: { owner: repository.owner, name: repository.name },
-    host: deps.gitCredentials.host,
+    host: hostOf(repository, deps.gitCredentials.host),
   };
+}
+
+function hostOf(repository: { owner: string; cloneUrl: string }, fallback: string): string {
+  return scmProviderOf(repository) === "github" ? fallback : new URL(repository.cloneUrl).host;
+}
+
+export async function gitHostFor(deps: StageDeps, engineeringRunId: string): Promise<string> {
+  const { repository } = await resolveRepositoryContext(deps.pool, engineeringRunId, deps.config.repository);
+  return repository ? hostOf(repository, deps.config.gitHost) : deps.config.gitHost;
 }
 
 export function gitCredentialInstallerFor(

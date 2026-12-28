@@ -133,11 +133,12 @@ test("a reason cannot break out of its fence or forge a marker", () => {
 
 test("the deployment registers the GitHub notifier exactly when it has an App client", () => {
   after(() => unregisterSourceNotifier("github_issue"));
+  after(() => unregisterSourceNotifier("gitlab_issue"));
   const pool = fakePool();
   assert.deepEqual(registerDeploymentNotifiers({ pool, env: {} }), []);
   assert.equal(getSourceNotifier("github_issue"), undefined);
   const github = new FakeGitHubClient();
-  assert.deepEqual(registerDeploymentNotifiers({ pool, env: {}, github }), ["github_issue"]);
+  assert.deepEqual(registerDeploymentNotifiers({ pool, env: {}, github }), ["github_issue", "gitlab_issue"]);
   assert.equal(getSourceNotifier("github_issue")?.sourceType, "github_issue");
   registerDeploymentNotifiers({ pool, env: {} });
   assert.equal(getSourceNotifier("github_issue"), undefined);

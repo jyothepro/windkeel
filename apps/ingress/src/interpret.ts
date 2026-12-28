@@ -1,7 +1,8 @@
-const TRIGGER_LABELS: ReadonlySet<string> = new Set(["windkeel", "orqon"]);
+import { TRIGGER_LABELS, parseIssueCommand as parseCommand } from "@windkeel/factory/runs";
 
-const COMMANDS = ["approve", "cancel"] as const;
-export type CommandName = (typeof COMMANDS)[number];
+export { parseCommand };
+
+export type CommandName = "approve" | "cancel";
 
 export interface RepositoryFacts {
   owner: string;
@@ -173,15 +174,6 @@ function repositoryFacts(payload: RawPayload): RepositoryFacts | undefined {
     cloneUrl: repository.clone_url ?? `https://github.com/${owner}/${name}.git`,
     installationId: typeof payload.installation?.id === "number" ? payload.installation.id : null,
   };
-}
-
-export function parseCommand(body: string): { command: CommandName } | { unknown: string } | null {
-  const firstLine = body.split("\n")[0]?.trim() ?? "";
-  const match = /^\/(?:windkeel|orqon)\s+([a-z_-]+)\s*$/i.exec(firstLine);
-  if (!match?.[1]) return null;
-  const word = match[1].toLowerCase();
-  const command = COMMANDS.find((c) => c === word);
-  return command ? { command } : { unknown: word };
 }
 
 export function parseFixCommand(body: string): { notes: string | null } | null {

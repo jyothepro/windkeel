@@ -15,6 +15,7 @@ export interface PullRequestClosedInput {
   merged: boolean;
   mergedAt?: string | null;
   sender?: string | undefined;
+  via?: "github" | "gitlab" | "bitbucket" | undefined;
 }
 
 export interface PullRequestSignaller {
@@ -44,6 +45,7 @@ export async function applyPullRequestClosed(
   deps: { db: Queryable; control: PullRequestSignaller },
   input: PullRequestClosedInput,
 ): Promise<PullRequestClosedResult> {
+  const via = input.via ?? "github";
   const nothing = async (): Promise<void> => {};
   const run = await runForPullRequest(deps.db, input.repositoryId, input.pullNumber);
   if (!run) {
@@ -59,16 +61,19 @@ export async function applyPullRequestClosed(
     };
   }
   await recordRunAuditEvent(deps.db, run.id, {
-    actor: { principalId: null, text: input.sender ?? "github", kind: "github" },
+    actor:
+      via === "github"
+        ? { principalId: null, text: input.sender ?? "github", kind: "github" }
+        : { principalId: null, text: input.sender ? `${via}:${input.sender}` : via, kind: "system" },
     action: input.merged ? "run.merged" : "run.pr_closed",
-    detail: { via: "github", pullNumber: input.pullNumber, mergedAt: input.mergedAt ?? null },
+    detail: { via, pullNumber: input.pullNumber, mergedAt: input.mergedAt ?? null },
   });
   return {
     outcome: { kind: "signalled", engineeringRunId: run.id, merged: input.merged },
     afterCommit: async () => {
       await deps.control.signal(run.id, {
         type: "external_event",
-        source: "github",
+        source: via,
         name: PR_CLOSED_SIGNAL,
         payload: {
           merged: input.merged,

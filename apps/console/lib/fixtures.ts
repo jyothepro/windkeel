@@ -11,6 +11,7 @@ import type {
   DeviceRequest,
   Invitation,
   Member,
+  RepositoryConnection,
   RepositoryGrant,
   SelfView,
   GuidanceMessage,
@@ -812,6 +813,10 @@ export function grants(): RepositoryGrant[] {
     { repositoryId: REPO.id, fullName: REPO.fullName, intake: true, createdAt: minutesAgo(60 * 24 * 30) },
     { repositoryId: REPO_DOCS.id, fullName: REPO_DOCS.fullName, intake: false, createdAt: minutesAgo(60 * 24 * 9) },
   ];
+}
+
+export function repositoryConnections(): RepositoryConnection[] {
+  return [];
 }
 
 export function deviceRequest(userCode: string): DeviceRequest | null {

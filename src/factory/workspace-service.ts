@@ -14,7 +14,7 @@ import {
 } from "../sandbox/dependencies.js";
 import { redactDeep, secretRedactor } from "../sandbox/redact.js";
 import { hardenedGit } from "../sandbox/git-hardening.js";
-import { installPhasePolicy } from "../sandbox/network-phase.js";
+import { installPhasePolicy, repositoryHosts } from "../sandbox/network-phase.js";
 import { hostsFromSecretValues } from "./repository-secrets.js";
 import { installDeclaredTools, installScanners, type ToolInstall } from "../sandbox/system-tools.js";
 import {
@@ -279,6 +279,7 @@ export async function provisionWorkspace(
         makerBrowser: browserOn,
         makerDesktop: desktopConfig?.enabled === true,
         extraHosts: [
+          ...repositoryHosts(input.repository),
           ...(input.installSecrets ? hostsFromSecretValues(input.installSecrets.values) : []),
 
           ...(harnessSpec ? ["registry.npmjs.org"] : []),

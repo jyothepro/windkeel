@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from "pg";
 import { TERMINAL_STATES } from "./criteria-gate.js";
-import { GITHUB_ISSUE_SOURCE, type IntakeGitHub, issueReference } from "./issue-intake.js";
+import { type IntakeGitHub, issueReference, issueSourceFor } from "./issue-intake.js";
 import { type EngineeringRun, getEngineeringTaskBySource, listEngineeringRuns } from "./repositories.js";
 import { splitProposalOf } from "./task-split.js";
 import type { RunSignal } from "./workflow/provider.js";
@@ -92,6 +92,16 @@ function describeLookupError(error: unknown): string {
   return typeof status === "number" ? `${name}, status ${status}` : name;
 }
 
+export const TRIGGER_LABELS: ReadonlySet<string> = new Set(["windkeel", "orqon"]);
+
+export function parseIssueCommand(body: string): { command: IssueCommand } | { unknown: string } | null {
+  const firstLine = body.split("\n")[0]?.trim() ?? "";
+  const match = /^\/(?:windkeel|orqon)\s+([a-z_-]+)\s*$/i.exec(firstLine);
+  if (!match?.[1]) return null;
+  const word = match[1].toLowerCase();
+  return word === "approve" || word === "cancel" ? { command: word } : { unknown: word };
+}
+
 export type CommandAuthority = { via: "github_permission"; permission: string } | { via: "api" };
 
 export interface RunControl {
@@ -135,7 +145,7 @@ async function liveRunFor(
   const task = await getEngineeringTaskBySource(
     db,
     repository.id,
-    GITHUB_ISSUE_SOURCE,
+    issueSourceFor(repository),
     issueReference(repository, issueNumber),
   );
   if (!task) {

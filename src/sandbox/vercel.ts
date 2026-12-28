@@ -6,7 +6,7 @@ import {
   CODEX_API_KEY_PLACEHOLDER,
   makerModelKeyRule,
 } from "./credential-broker.js";
-import { installPhasePolicy } from "./network-phase.js";
+import { installPhasePolicy, repositoryHosts } from "./network-phase.js";
 import { hardenedGit } from "./git-hardening.js";
 import { installGitCredential, removeGitCredential } from "./git-credentials.js";
 import { SandboxGoneError, type SandboxAttachOptions } from "./provider.js";
@@ -425,7 +425,7 @@ export class VercelSandboxProvider implements SandboxProvider {
       ),
     );
 
-    await handle.updateNetworkPolicy(installPhasePolicy());
+    await handle.updateNetworkPolicy(installPhasePolicy({ extraHosts: repositoryHosts(options.repoUrl) }));
 
     if (options.fromSnapshot) {
       try {

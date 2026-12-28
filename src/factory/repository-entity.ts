@@ -2,6 +2,7 @@
 
 import { selfServeMode } from "./config/billing.js";
 import type { Pool, PoolClient } from "pg";
+import { pullRequestSegment, scmProviderOf, splitFullName } from "@windkeel/api-contract";
 import {
   insertDefaultScmConnection,
   insertFirstRepositoryGrant,
@@ -29,7 +30,7 @@ export interface Repository {
 export type NewRepository = Omit<Repository, "id" | "createdAt" | "updatedAt">;
 
 export function pullRequestUrl(
-  repository: Pick<Repository, "cloneUrl">,
+  repository: Pick<Repository, "cloneUrl"> & { owner?: string },
   prNumber: number | null,
 ): string | null {
   if (prNumber === null) return null;
@@ -42,7 +43,8 @@ export function pullRequestUrl(
   if (url.protocol !== "https:") return null;
   const path = url.pathname.replace(/\.git$/, "").replace(/\/+$/, "");
   if (path.split("/").filter(Boolean).length < 2) return null;
-  return `${url.origin}${path}/pull/${prNumber}`;
+  const segment = pullRequestSegment(scmProviderOf({ owner: repository.owner ?? "" }));
+  return `${url.origin}${path}/${segment}/${prNumber}`;
 }
 
 export function repositoryFullName(repository: Pick<Repository, "owner" | "name">): string {
@@ -122,9 +124,9 @@ export async function getRepositoryByFullName(
 }
 
 export function parseFullName(fullName: string): { owner: string; name: string } {
-  const parts = fullName.split("/");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) {
+  const parts = splitFullName(fullName);
+  if (!parts) {
     throw new Error(`repository must be "owner/name", got ${JSON.stringify(fullName)}`);
   }
-  return { owner: parts[0], name: parts[1] };
+  return parts;
 }

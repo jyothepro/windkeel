@@ -14,3 +14,11 @@ test("a run with no pull request has nothing to check out", () => {
   assert.equal(localCheckout("run-1", "acme/widgets", null), null);
   assert.equal(localCheckout("run-1", null, 42), null);
 });
+
+test("a GitLab run fetches its merge request, and a Bitbucket one has no ref to fetch", () => {
+  assert.equal(
+    localCheckout("run-1", "gitlab.com/group/app", 42)?.git[0],
+    "git fetch origin +merge-requests/42/head:windkeel/pr-42",
+  );
+  assert.equal(localCheckout("run-1", "bitbucket.org/team/app", 42), null);
+});

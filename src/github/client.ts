@@ -22,6 +22,7 @@ export interface InstallationToken {
   readonly expiresAt: string;
   readonly repository: RepositoryRef;
   readonly permissions: InstallationPermissions;
+  readonly username?: string;
 }
 
 export interface MintInstallationTokenInput {
@@ -45,6 +46,8 @@ export interface CollaboratorPermission {
 }
 
 export type IssueState = "open" | "closed";
+
+export type CommentTarget = "issue" | "pull_request";
 
 export interface Issue {
   readonly number: number;
@@ -153,8 +156,8 @@ class GitHubError extends Error {
 }
 
 export class NotFoundError extends GitHubError {
-  constructor(readonly resource: string) {
-    super(`github: not found: ${resource}`);
+  constructor(readonly resource: string, service = "github") {
+    super(`${service}: not found: ${resource}`);
   }
 }
 
@@ -162,9 +165,10 @@ export class PermissionDeniedError extends GitHubError {
   constructor(
     readonly resource: string,
     readonly permission?: keyof InstallationPermissions,
+    service = "github",
   ) {
     super(
-      `github: permission denied on ${resource}${permission ? ` (needs ${permission})` : ""}`,
+      `${service}: permission denied on ${resource}${permission ? ` (needs ${permission})` : ""}`,
     );
   }
 }
@@ -173,8 +177,9 @@ export class RateLimitedError extends GitHubError {
   constructor(
     readonly resource: string,
     readonly retryAfterMs: number,
+    service = "github",
   ) {
-    super(`github: rate limited on ${resource}, retry after ${retryAfterMs}ms`);
+    super(`${service}: rate limited on ${resource}, retry after ${retryAfterMs}ms`);
   }
 }
 
@@ -198,8 +203,9 @@ export class GitHubApiError extends GitHubError {
     readonly status: number,
     readonly resource: string,
     detail: string,
+    service = "github",
   ) {
-    super(`github: ${status} on ${resource}: ${detail}`);
+    super(`${service}: ${status} on ${resource}: ${detail}`);
   }
 }
 
@@ -223,6 +229,7 @@ export interface GitHubClient {
     repository: RepositoryRef,
     issueNumber: number,
     body: string,
+    target?: CommentTarget,
   ): Promise<IssueComment>;
 
   updateIssueComment(
@@ -231,7 +238,11 @@ export interface GitHubClient {
     body: string,
   ): Promise<IssueComment>;
 
-  listIssueComments(repository: RepositoryRef, issueNumber: number): Promise<IssueComment[]>;
+  listIssueComments(
+    repository: RepositoryRef,
+    issueNumber: number,
+    target?: CommentTarget,
+  ): Promise<IssueComment[]>;
 
   createPullRequest(input: CreatePullRequestInput): Promise<PullRequest>;
 

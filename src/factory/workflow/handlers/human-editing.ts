@@ -29,7 +29,7 @@ import { modelCostUsd, pricingFor, type MakerStageDeps, type StageDeps } from ".
 import { resolveRepositoryTarget } from "../repository-target.js";
 import { acquireWorkspaceHandle } from "./attach-workspace.js";
 import { makerWorkspaceOf } from "./maker-workspace.js";
-import { captureCandidate, gitCredentialInstallerFor, gitCredentialsFor } from "./candidate-capture.js";
+import { captureCandidate, gitCredentialInstallerFor, gitCredentialsFor, gitHostFor } from "./candidate-capture.js";
 import { continues, ends, settleStage, type StageResult } from "./loop-exit.js";
 import type { WorkerSession } from "../../../worker/adapter.js";
 import { latestAppliedSwitch } from "../../model-switch.js";
@@ -415,7 +415,7 @@ export async function resumeAfterHandback(
     modelApiDomain: route.modelApiDomain,
     credentialRules: route.credentialRules,
     task,
-    gitHost: config.gitHost,
+    gitHost: await gitHostFor(deps, runId),
     authorName: config.gitAuthorName,
     authorEmail: config.gitAuthorEmail,
     installGitCredential: gitCredentialInstallerFor(await gitCredentialsFor(deps, runId), workspace, handle),

@@ -310,6 +310,12 @@ async function dispatch(
         return await handlers.createGrant(deps, scope, request.body);
       case "deleteGrant":
         return await handlers.deleteGrant(deps, scope, params["repositoryId"]!);
+      case "repositoryConnections":
+        return await handlers.repositoryConnections(deps, scope);
+      case "connectRepository":
+        return await handlers.connectRepository(deps, scope, request.body);
+      case "disconnectRepository":
+        return await handlers.disconnectRepository(deps, scope, params["connectionId"]!);
       case "servicePrincipals":
         return await handlers.servicePrincipals(deps, scope);
       case "createServicePrincipal":

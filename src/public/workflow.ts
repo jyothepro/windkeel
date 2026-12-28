@@ -12,5 +12,6 @@ export {
   startEnvironmentSnapshotBuild,
   startModelCredentialValidation,
   startPullRequestMerge,
+  startScmIssueEvent,
   startSlackMentionFeedback,
 } from "../factory/workflow/vercel.js";

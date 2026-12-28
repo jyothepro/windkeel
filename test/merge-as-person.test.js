@@ -461,6 +461,27 @@ test("eligibility answers each rule with its reason, and a warn lists what to ac
   });
 });
 
+test("a GitLab or Bitbucket pull request is merged on its host, and GitHub is never asked", { skip }, async () => {
+  await withSchema(async ({ pool, org, alice }) => {
+    await allowAndConnect(pool, org, alice);
+    const { run } = await verifiedRun(pool);
+    await pool.query("update repository set owner = 'gitlab.com/group', name = 'api'");
+    const call = api(pool, {
+      pr: () => {
+        throw new Error("GitHub was asked about a GitLab merge request");
+      },
+    });
+    const eligibility = await call("GET", `/v1/runs/${run.id}/merge-eligibility`);
+    assert.equal(eligibility.body.eligible, false);
+    assert.equal(eligibility.body.failing.id, "host");
+    assert.equal(eligibility.body.githubError, null);
+    assert.match(eligibility.body.prUrl, /^https:\/\/gitlab\.com\/group\/api\/-\/merge_requests\/\d+$/);
+    const refused = await call("POST", `/v1/runs/${run.id}/merge`, ALICE_SESSION, {});
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.error, /does not merge on GitLab/);
+  });
+});
+
 test("merge refusals: each names its rule, and nothing is recorded or started", { skip }, async () => {
   await withSchema(async ({ pool, org, alice }) => {
     await allowAndConnect(pool, org, alice);

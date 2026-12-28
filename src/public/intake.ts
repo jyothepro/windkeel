@@ -37,6 +37,12 @@ export {
   wireResponse,
 } from "../intake/pipeline.js";
 export {
+  createBitbucketIntakeSource,
+} from "../intake/bitbucket.js";
+export {
+  createGitLabIntakeSource,
+} from "../intake/gitlab.js";
+export {
   createSlackIntakeSource,
 } from "../intake/slack.js";
 export {

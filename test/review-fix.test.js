@@ -288,6 +288,19 @@ test("POST /v1/runs/:id/fix starts the follow-up and answers with it; a second f
   });
 });
 
+test("a fix on a GitLab repository starts without a comment sent through the GitHub App", { skip }, async () => {
+  const { apiControl } = await import("../apps/ingress/dist/src/api/control.js");
+  await withSchema(async ({ pool, run, task }) => {
+    await pool.query("update repository set owner = 'gitlab.com/group', clone_url = 'https://gitlab.com/group/app.git' where id = $1", [task.repositoryId]);
+    const started = [];
+    const control = { async startRun(id) { started.push(id); return { enqueued: true }; }, async cancel() {}, async signal() {} };
+    const github = { async createIssueComment() { throw new Error("GitHub must not be asked about a GitLab repository"); } };
+    const result = await apiControl({ pool, control, github }).fix(run.id, "operator", null, "Name the constant.");
+    assert.equal(result.outcome, "fixing");
+    assert.deepEqual(started, [result.followUpRunId]);
+  });
+});
+
 test("line notes from the console become feedback the follow-up addresses", { skip }, async () => {
   const { handleApiRequest } = await import("../apps/ingress/dist/src/api/router.js");
   const { apiControl } = await import("../apps/ingress/dist/src/api/control.js");

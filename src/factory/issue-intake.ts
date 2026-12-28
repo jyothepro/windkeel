@@ -1,6 +1,7 @@
 import type { Pool, PoolClient } from "pg";
 import type { Criterion } from "@windkeel/verification/evidence/format.js";
 import type { RiskLevel } from "./rails.js";
+import { scmProviderOf } from "@windkeel/api-contract";
 import { repositoryFullName } from "./repository-entity.js";
 import type { EngineeringRun } from "./repositories.js";
 import type { RailsOptions } from "./task-creation.js";
@@ -8,6 +9,17 @@ import type { RailsOptions } from "./task-creation.js";
 type Queryable = Pool | PoolClient;
 
 export const GITHUB_ISSUE_SOURCE = "github_issue";
+export const GITLAB_ISSUE_SOURCE = "gitlab_issue";
+
+const SCM_ISSUE_SOURCES: ReadonlySet<string> = new Set([GITHUB_ISSUE_SOURCE, GITLAB_ISSUE_SOURCE]);
+
+export function isScmIssueSource(sourceType: string): boolean {
+  return SCM_ISSUE_SOURCES.has(sourceType);
+}
+
+export function issueSourceFor(repository: { owner: string }): string {
+  return scmProviderOf(repository) === "gitlab" ? GITLAB_ISSUE_SOURCE : GITHUB_ISSUE_SOURCE;
+}
 
 export function issueReference(
   repository: { owner: string; name: string },

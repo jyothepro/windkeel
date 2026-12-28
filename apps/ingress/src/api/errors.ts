@@ -103,6 +103,7 @@ function integrationError(err: Error): ApiResult | null {
       return { status: 409, body: { error: err.message, code: "tenant_claimed" } };
 
     case "RouteError":
+    case "ScmConnectionError":
     case "WebhookEndpointError":
 
     case "AttachmentError":

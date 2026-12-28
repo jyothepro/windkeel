@@ -1,3 +1,4 @@
+import { isScmIssueSource } from "../issue-intake.js";
 import type { EngineeringTask } from "../repositories.js";
 
 const PROTECTED_REFS = new Set(["main", "master", "HEAD", "trunk", "develop", "release"]);
@@ -15,7 +16,7 @@ export function slugify(text: string): string {
 }
 
 export function issueNumberOf(task: Pick<EngineeringTask, "sourceType" | "sourceReference">): number | null {
-  if (task.sourceType !== "github_issue") return null;
+  if (!isScmIssueSource(task.sourceType)) return null;
   const match = /#(\d+)$/.exec(task.sourceReference);
   return match?.[1] ? Number(match[1]) : null;
 }
