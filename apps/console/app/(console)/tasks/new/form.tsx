@@ -1,6 +1,8 @@
 "use client";
 
 import { useActionState, useRef, useState } from "react";
+import { DictationButton } from "../../../../components/dictation-button.tsx";
+import { appendTranscript } from "../../../../lib/dictation.ts";
 import { ModelPickerFields } from "../../../../components/model-picker.tsx";
 import { PlaybookPicker } from "../../../../components/playbook-picker.tsx";
 import type { PlaybookOption } from "../../../../lib/playbooks.ts";
@@ -79,6 +81,7 @@ export function FileTaskForm({
       setCopied(url);
     }
   };
+  const change = useRef<HTMLTextAreaElement>(null);
 
   return (
     <form ref={formRef} action={action} className="console-composer-form">
@@ -96,6 +99,7 @@ export function FileTaskForm({
           What should Windkeel change?
         </label>
         <textarea
+          ref={change}
           id="change"
           name="change"
           className="oq-input"
@@ -106,6 +110,13 @@ export function FileTaskForm({
           aria-describedby={err("change") ? "change-error" : "change-hint"}
           autoFocus
         />
+        <div className="console-actions">
+          <DictationButton
+            onTranscript={(spoken) => {
+              if (change.current) change.current.value = appendTranscript(change.current.value, spoken);
+            }}
+          />
+        </div>
         {err("change") ? (
           <p className="oq-field__error" id="change-error">
             {err("change")}
