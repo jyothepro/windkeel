@@ -4,6 +4,7 @@ import type { ModelEndpoint, ModelPolicy } from "@windkeel/verification/provider
 import {
   makerIdentityOf,
   operatorProviderOf,
+  withIndependentCheckers,
   type RunModelChoice,
   type RunModelConfig,
 } from "../model-policy.js";
@@ -47,7 +48,8 @@ export async function checkerModelsFor(
   return snapshot ? checkerPolicyFromSnapshot(snapshot, deps.config.checkerModels) : deps.config.checkerModels;
 }
 
-export function checkerPolicyFromSnapshot(snapshot: RunModelConfig, operator: ModelPolicy): ModelPolicy {
+export function checkerPolicyFromSnapshot(frozen: RunModelConfig, operator: ModelPolicy): ModelPolicy {
+  const snapshot = withIndependentCheckers(frozen);
   return {
     endpoints: snapshot.checker.map((choice) => endpointWithOperatorKey(choice, operator.endpoints)),
     ...(operator.fakes ? { fakes: operator.fakes } : {}),

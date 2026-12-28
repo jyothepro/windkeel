@@ -262,9 +262,10 @@ export function authorFor(
   const index = history.findIndex((c) => c.sha === candidateSha);
   const upTo = index < 0 ? [] : history.slice(0, index + 1);
   const current = upTo[upTo.length - 1];
-  if (!current || current.provenance === "maker") return { login: maker.login, kind: "agent", agent: maker.agent };
+  const makers = new Set(upTo.flatMap((c) => (c.maker ? [`${c.maker.harness}/${c.maker.model}`] : [])));
+  if (!current || (current.provenance === "maker" && makers.size < 2)) return { login: maker.login, kind: "agent", agent: maker.agent };
   const people = upTo.filter((c) => c.commitAuthor === "person");
-  const person = people[people.length - 1]?.person?.login ?? "unknown";
+  const person = current.provenance === "maker" ? maker.login : (people[people.length - 1]?.person?.login ?? "unknown");
   return {
     login: person,
     kind: current.provenance === "person" ? "human" : "agent",

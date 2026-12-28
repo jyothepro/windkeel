@@ -152,6 +152,7 @@ const REMOTE_COMMANDS = new Set([
   "cancel",
   "fix",
   "say",
+  "switch-model",
   "messages",
   "secrets",
   "secret",

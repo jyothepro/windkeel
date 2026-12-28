@@ -181,6 +181,27 @@ export const TOOLS: readonly ToolDefinition[] = [
     requires: "runs.write",
   },
   {
+    name: "windkeel_switch_model",
+    title: "Switch a working run to another model",
+    description:
+      "Continue a run on another maker model. The current model finishes its turn first and its work is kept; the new model then continues from it, so this takes effect at the next turn boundary, not immediately. Refused unless the run is IMPLEMENTING, REPAIRING or VERIFYING, and refused if the run's checker is from the same vendor as any model that worked on it: name a third vendor's checkerModel in that case. Do this only when the person asked for it.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        ...RUN_ID,
+        model: { type: "string", description: "The model to continue with." },
+        provider: { type: "string", description: "Its provider, if not the one the run uses now." },
+        credentialId: { type: "string", description: "The organization's model credential to use, if not the current one." },
+        checkerModel: { type: "string", description: "A checker model to use from now on, if the run's own would not be independent." },
+        checkerProvider: { type: "string", description: "The checker model's provider, if not the current checker's." },
+        checkerCredentialId: { type: "string", description: "The model credential for the checker, if not the current one." },
+      },
+      required: ["runId", "model"],
+    },
+    annotations: { destructiveHint: true },
+    requires: "runs.write",
+  },
+  {
     name: "windkeel_messages",
     title: "Read what was said to a run",
     description:

@@ -1,4 +1,4 @@
-import { WorkerRouteChangedError } from "../../../worker/adapter.js";
+import { WorkerRouteChangedError, type WorkerSession } from "../../../worker/adapter.js";
 import { recordCost } from "../../cost-ledger.js";
 import { enforceSpendAndTimeRails } from "../rails-gate.js";
 import {
@@ -18,7 +18,7 @@ import {
 } from "../../repositories.js";
 import type { StageContext, StageHandler, StageOutcome } from "../provider.js";
 import { modelCostUsd, pricingFor, type StageDeps } from "../stage-deps.js";
-import { resolveRepairSession } from "../session-registry.js";
+import { resolveRepairSession, type HeldSession } from "../session-registry.js";
 import {
   gitCredentialsFor,
   gitCredentialInstallerFor,
@@ -28,6 +28,9 @@ import {
 } from "./candidate-capture.js";
 import { continues, endRepairLoop, ends, settleStage, type StageResult } from "./loop-exit.js";
 import { makerTurnDestination } from "./human-editing.js";
+import { latestAppliedSwitch } from "../../model-switch.js";
+import { applyPendingSwitch, startSwitchedTurn } from "../model-switch-flow.js";
+import { coldStartPrompt } from "./cold-start-prompt.js";
 import { makerModelFor } from "../run-models.js";
 import { makerKeyFailureReason, MakerRouteError, makerRouteErrorOf, makerDepsFor, makerRouteFor, noteUnavailableMcpServers } from "../maker-route.js";
 import { acquireWorkspaceHandle } from "./attach-workspace.js";
@@ -76,11 +79,14 @@ export function createRepairingHandler(deps: StageDeps): StageHandler {
 }
 
 async function repair(stageDeps: StageDeps, context: StageContext): Promise<StageResult> {
-  const deps = await makerDepsFor(stageDeps, context.engineeringRunId);
-  const { pool, worker, config } = deps;
+  const { pool, config } = stageDeps;
   const engineeringRunId = context.engineeringRunId;
 
   const { attempt } = await triggeringAttempt(pool, engineeringRunId);
+  if (!attempt.agentRunId) await applyPendingSwitch(stageDeps, engineeringRunId);
+  const deps = await makerDepsFor(stageDeps, engineeringRunId);
+  const { worker } = deps;
+  const change = await latestAppliedSwitch(pool, engineeringRunId);
   const run = await getEngineeringRun(pool, engineeringRunId);
   const task = run ? await getEngineeringTask(pool, run.taskId) : null;
 
@@ -126,9 +132,13 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
     });
   }
 
-  const resolved = await resolveRepairSession(deps, engineeringRunId, handle);
-  if (!resolved.held) return ends(resolved.outcome!);
-  const held = resolved.held;
+  const switchedTurn = change && !change.agentRunId ? change : null;
+  let held: HeldSession | undefined;
+  if (!switchedTurn) {
+    const resolved = await resolveRepairSession(deps, engineeringRunId, handle);
+    if (!resolved.held) return ends(resolved.outcome!);
+    held = resolved.held;
+  }
 
   const rails = await enforceSpendAndTimeRails(pool, engineeringRunId, new Date(), { organizationBudget: true });
   if (rails.stopped) {
@@ -141,7 +151,7 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
   let makerRoute;
   try {
     makerRoute = await makerRouteFor(deps, engineeringRunId);
-    worker.useRoute?.(held.session, makerRoute.route);
+    if (held) worker.useRoute?.(held.session, makerRoute.route);
   } catch (error) {
     if (!(error instanceof MakerRouteError) && !(error instanceof WorkerRouteChangedError)) throw error;
     return ends({ kind: "transition", to: "FAILED", reason: error.message, stopReason: "model_policy" });
@@ -155,7 +165,7 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
   const inFlight = resumingAgentRunId
     ? await loadSessionProgress(pool, resumingAgentRunId)
     : null;
-  const maker = implementer ?? (await makerModelFor(deps, engineeringRunId));
+  const maker = change ? makerRoute : (implementer ?? (await makerModelFor(deps, engineeringRunId)));
   const agentRun = inFlight
     ? { id: resumingAgentRunId! }
     : await insertAgentRun(pool, {
@@ -171,8 +181,22 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
     await noteUnavailableMcpServers(deps, engineeringRunId, agentRun.id, makerRoute);
   }
 
+  let session: WorkerSession;
   try {
-    if (!inFlight) await worker.send(held.session, { repairPacket: attempt.repairPacket });
+    if (switchedTurn) {
+      session = await startSwitchedTurn(deps, {
+        engineeringRunId,
+        change: switchedTurn,
+        agentRunId: agentRun.id,
+        handle,
+        route: makerRoute,
+        prompt: await coldStartPrompt(deps, { engineeringRunId, task: task!, handle, route: makerRoute }),
+        next: { repairPacket: attempt.repairPacket },
+      });
+    } else {
+      session = held!.session;
+      if (!inFlight) await worker.send(session, { repairPacket: attempt.repairPacket });
+    }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     await updateAgentRun(pool, agentRun.id, {
@@ -203,9 +227,9 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
 
   let preserved: CandidateCapture | null = null;
 
-  const poll = await pollSession(deps, context, held.session, agentRun.id, {
+  const poll = await pollSession(deps, context, session, agentRun.id, {
     beforeTeardown: async () => {
-      const stopped = await worker.result(held.session);
+      const stopped = await worker.result(session);
       preserved = await captureCandidate(pool, {
         handle,
         workspace,
@@ -229,7 +253,7 @@ async function repair(stageDeps: StageDeps, context: StageContext): Promise<Stag
   });
   if (!poll.finished) return continues(pollOutcome(deps));
   const summary = poll.summary;
-  const result = await worker.result(held.session);
+  const result = await worker.result(session);
 
   const usage = result.usage;
   const usd = modelCostUsd(usage, pricingFor(maker.model, config.modelPricing));

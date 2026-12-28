@@ -110,6 +110,11 @@ export function scopePath(path: string, org: string | undefined): string {
 
 export type { ErrorBody, Page };
 
+export interface ModelSwitchInput {
+  maker: { model: string; provider?: string; credentialId?: string; harness?: string };
+  checker?: { model: string; provider?: string; credentialId?: string };
+}
+
 export class WindkeelApi {
   readonly baseUrl: string;
   readonly org: string | undefined;
@@ -375,6 +380,10 @@ export class WindkeelApi {
 
   guide(runId: string, message: string, anchor?: GuidanceAnchorInput) {
     return this.post<CommandAck>(`/v1/runs/${runId}/messages`, anchor ? { message, anchor } : { message });
+  }
+
+  switchModel(runId: string, models: ModelSwitchInput) {
+    return this.post<CommandAck & { note: string }>(`/v1/runs/${runId}/model`, models);
   }
 
   messages(runId: string): Promise<Page<GuidanceEntry>> {

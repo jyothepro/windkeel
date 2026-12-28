@@ -1,6 +1,7 @@
 import { enforceSpendAndTimeRails } from "../../rails-gate.js";
 import { MakerRouteError, makerDepsFor, makerRouteFor } from "../maker-route.js";
 import { HARNESS_DESCRIPTORS } from "../../../worker/descriptor.js";
+import { registryOf } from "../../../worker/registry.js";
 import type { HarnessInstallSpec } from "../../../sandbox/harness-install.js";
 import { assertProvisionable } from "../../criteria-gate.js";
 import {
@@ -127,7 +128,7 @@ export function createProvisioningHandler(deps: StageDeps): StageHandler {
         ...(customerKey ? { operatorModelKey: false } : {}),
         ...(environment ? { environment } : {}),
         makerBrowser: config.makerBrowser !== false,
-        ...(harnessInstall ? { harnessInstall } : {}),
+        ...(harnessInstall ? { harnessInstall, otherHarnesses: otherHarnessesFor(deps, harnessInstall.harness) } : {}),
       });
       registry.put(workspace.id, handle);
       if (followUp?.baseSha) {
@@ -159,6 +160,14 @@ export function createProvisioningHandler(deps: StageDeps): StageHandler {
       };
     },
   };
+}
+
+function otherHarnessesFor(deps: StageDeps, running: string): HarnessInstallSpec[] {
+  return [...registryOf(deps)].flatMap(([id, adapter]) => {
+    const descriptor = HARNESS_DESCRIPTORS.get(id);
+    if (id === running || !descriptor || !adapter.version) return [];
+    return [{ harness: id, binary: descriptor.binary, version: adapter.version, installSpec: descriptor.installSpec }];
+  });
 }
 
 async function pinnedHarnessFor(deps: StageDeps, engineeringRunId: string): Promise<HarnessInstallSpec | undefined> {

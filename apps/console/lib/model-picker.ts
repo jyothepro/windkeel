@@ -166,6 +166,24 @@ export function rerunDefaultProblem(picker: ModelPicker, roles: ReadonlyArray<"m
   );
 }
 
+export function switchFromForm(form: FormData, picker: ModelPicker | null): { models: TaskModels } | { problem: string } {
+  if (!picker) return { problem: "The models this organization can use didn't load. Refresh and try again." };
+  const selected = String(form.get("maker") ?? "").trim();
+  const checkerKey = String(form.get("checker") ?? "").trim();
+  if (selected.startsWith("preset:")) {
+    const preset = picker.presets.find((p) => p.id === selected.slice("preset:".length));
+    if (!preset) return { problem: "That preset is gone. Choose another." };
+    if (preset.disabledReason) return { problem: `“${preset.name}” can't be used: ${preset.disabledReason}` };
+    const { harness: _ignored, ...maker } = preset.maker;
+    return { models: { maker: { ...maker, ...(preset.harness ? { harness: preset.harness } : {}) }, checker: preset.checker } };
+  }
+  const maker = findMaker(picker, selected);
+  if (!maker) return { problem: "Choose a model from the list." };
+  const checker = findChecker(picker, checkerKey);
+  if (checkerKey && !checker) return { problem: "That checker model isn't offered any more. Choose another." };
+  return { models: { maker: maker.choice, ...(checker ? { checker: [checker.choice] } : {}) } };
+}
+
 export function modelsFromForm(
   form: FormData,
   picker: ModelPicker | null,

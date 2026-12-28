@@ -7,6 +7,7 @@ import {
   renderGuidance,
 } from "../../run-guidance.js";
 import { acquireWorkspaceHandle } from "./attach-workspace.js";
+import { pendingModelSwitch } from "../../model-switch.js";
 import { pendingTakeover } from "../../human-session.js";
 import { saveSessionBinding } from "../session-binding.js";
 import { teardownWorkspace } from "../../workspace-service.js";
@@ -90,7 +91,8 @@ export async function pollSession(
   else if (!turnEnded && read.events.some(tookScreenshot)) await harvestScreenshots(deps, context.engineeringRunId, agentRunId, true);
 
   const takingOver = turnEnded && !summary.stoppedBy && (await pendingTakeover(pool, context.engineeringRunId)) !== null;
-  if (turnEnded && !summary.stoppedBy && !takingOver) {
+  const switching = turnEnded && !summary.stoppedBy && !takingOver && (await pendingModelSwitch(pool, context.engineeringRunId)) !== null;
+  if (turnEnded && !summary.stoppedBy && !takingOver && !switching) {
     const sent = await deliverPendingGuidance(deps, context.engineeringRunId, session);
     if (sent > 0) turnEnded = false;
   }

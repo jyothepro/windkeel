@@ -127,6 +127,33 @@ export interface RunModelConfig {
   checker: RunModelChoice[];
   resolvedAt: string;
   policyIds: string[];
+  earlierMakers?: RunModelChoice[];
+}
+
+export interface ModelSwitch {
+  id: string;
+  actor: string;
+  state: "pending" | "applied" | "refused" | "replaced" | "unused";
+  from: string | null;
+  to: string;
+  requestedAt: string;
+  appliedAt: string | null;
+  reason: string | null;
+}
+
+export function switchText(s: ModelSwitch): string {
+  switch (s.state) {
+    case "pending":
+      return "Waiting for the current turn to end";
+    case "applied":
+      return "Switched";
+    case "refused":
+      return `Couldn't switch, so the run kept its model: ${s.reason ?? "no reason recorded"}`;
+    case "replaced":
+      return "Replaced by a later switch";
+    case "unused":
+      return "Not used: the run ended before another turn";
+  }
 }
 
 const id = encodeURIComponent;
@@ -300,6 +327,7 @@ export function selectedCheckerIndex(config: RunModelConfig): number {
     if (!("vendor" in derived)) return -1;
     makerVendor = derived.vendor;
   }
+  const earlier = config.earlierMakers ?? [];
   const makerKnown = makerVendor !== undefined || Boolean(maker.model);
   for (const [index, c] of config.checker.entries()) {
     const derived = vendorOf({ provider: c.provider, model: c.model, declaredVendor: c.vendor && !ROUTER_VENDORS.has(c.vendor) ? c.vendor : undefined });
@@ -309,6 +337,7 @@ export function selectedCheckerIndex(config: RunModelConfig): number {
     else vendor = c.vendor;
     if (makerVendor !== undefined && vendor === makerVendor) continue;
     if (maker.model && c.model === maker.model) continue;
+    if (earlier.some((m) => m.vendor === vendor || m.model === c.model)) continue;
     return index;
   }
   return -1;
@@ -328,9 +357,9 @@ export function snapshotLine(config: RunModelConfig | null | undefined): { text:
   ];
   const keyOf = (c: RunModelChoice) => (c.keySource === "customer" ? `key “${c.credentialLabel ?? c.credentialId ?? "?"}”` : "Windkeel-managed key");
   const title =
-    `Frozen when the run started: maker ${config.maker.vendor}'s ${config.maker.model} via ${providerName(config.maker.provider, config.maker.baseUrl)} (${keyOf(config.maker)})` +
+    `${config.earlierMakers?.length ? `Switched during the run (${config.earlierMakers.map((m) => m.model).join(", ")} worked on it first)` : "Chosen when the run started"}: maker ${config.maker.vendor}'s ${config.maker.model} via ${providerName(config.maker.provider, config.maker.baseUrl)} (${keyOf(config.maker)})` +
     (checker ? `; checker ${checker.vendor}'s ${checker.model} via ${providerName(checker.provider, checker.baseUrl)} (${keyOf(checker)})` : "") +
-    ". Changing models is a new run.";
+    ".";
   return { text: parts.join(" · "), title };
 }
 

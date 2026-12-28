@@ -2,7 +2,7 @@ import { harnessName, providerName, type RunModelChoice, type RunModelConfig } f
 import { time } from "../lib/format.ts";
 
 const SOURCE: Record<RunModelChoice["source"], string> = {
-  run: "chosen for this run (Run again with…)",
+  run: "chosen for this run",
   task: "chosen for this task",
   repository: "the repository's override",
   organization: "the organization's default",
@@ -41,6 +41,9 @@ export function ModelsPanel({ config }: { config: RunModelConfig | null | undefi
       {config ? (
         <div className="console-models">
           <Choice role="Maker" choice={config.maker} />
+          {(config.earlierMakers ?? []).map((m) => (
+            <Choice key={`${m.vendor}:${m.model}`} role="Earlier maker" choice={m} note="its work is part of this change" />
+          ))}
           {config.checker.length === 0 ? (
             <div className="console-model" data-role="Checker">
               <div className="console-model__role">Checker</div>
@@ -52,7 +55,7 @@ export function ModelsPanel({ config }: { config: RunModelConfig | null | undefi
             ))
           )}
           <p className="console-meta" style={{ margin: 0 }}>
-            Chosen {time(config.resolvedAt)}, when the run started. A policy changed since doesn't change this run.
+            {config.earlierMakers?.length ? `Switched ${time(config.resolvedAt)}, during the run.` : `Chosen ${time(config.resolvedAt)}, when the run started.`} A policy changed since doesn't change this run.
           </p>
         </div>
       ) : (

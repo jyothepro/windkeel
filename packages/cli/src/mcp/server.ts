@@ -143,6 +143,23 @@ async function callTool(api: WindkeelApi, name: string, args: Record<string, unk
       return api.cancel(runId(), args["reason"] === undefined ? undefined : String(args["reason"]));
     case "windkeel_guide":
       return api.guide(runId(), String(args["message"]), anchorArg(args["anchor"]));
+    case "windkeel_switch_model":
+      return api.switchModel(runId(), {
+        maker: {
+          model: String(args["model"]),
+          ...(args["provider"] ? { provider: String(args["provider"]) } : {}),
+          ...(args["credentialId"] ? { credentialId: String(args["credentialId"]) } : {}),
+        },
+        ...(args["checkerModel"]
+          ? {
+              checker: {
+                model: String(args["checkerModel"]),
+                ...(args["checkerProvider"] ? { provider: String(args["checkerProvider"]) } : {}),
+                ...(args["checkerCredentialId"] ? { credentialId: String(args["checkerCredentialId"]) } : {}),
+              },
+            }
+          : {}),
+      });
     case "windkeel_messages":
       return api.messages(runId());
     case "windkeel_list_secrets":

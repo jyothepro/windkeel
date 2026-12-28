@@ -1,6 +1,6 @@
 # ADR-0026: BYOK — organizations bring sealed model credentials, and every run freezes its models at intake
 
-- Status: Proposed
+- Status: Proposed; amended by ADR-0049
 - Date: 2026-10-06
 
 ## Context

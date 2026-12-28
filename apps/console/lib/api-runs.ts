@@ -314,6 +314,10 @@ export async function sendGuidance(id: string, message: string, anchor?: Guidanc
   return live() ? request("POST", `/runs/${encodeURIComponent(id)}/messages`, anchor ? { message, anchor } : { message }) : fixtureRefusal();
 }
 
+export async function switchRunModel(id: string, models: TaskModels): Promise<Accepted> {
+  return live() ? request("POST", `/runs/${encodeURIComponent(id)}/model`, models) : fixtureRefusal();
+}
+
 export async function takeoverRun(id: string): Promise<Accepted> {
   return live() ? request("POST", `/runs/${encodeURIComponent(id)}/takeover`, {}) : fixtureRefusal();
 }

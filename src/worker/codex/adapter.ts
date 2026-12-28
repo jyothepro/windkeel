@@ -274,7 +274,7 @@ export class CodexWorkerAdapter implements WorkerAdapter {
     const codexVersion = await this.verifyBinary(handle, egress, expected);
 
     const scratchDir = await handle.mkdtemp("windkeel-codex-");
-    const baseRevision = await readBaseRevision(handle, egress, input.workdir);
+    const baseRevision = input.baseRevision ?? await readBaseRevision(handle, egress, input.workdir);
     const id = `codex-${++this.sequence}`;
     const session: WorkerSession = { id };
     const state: CodexSessionState = {

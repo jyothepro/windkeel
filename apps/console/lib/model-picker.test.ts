@@ -9,6 +9,7 @@ import {
   pairReason,
   rerunDefaultProblem,
   showsAgentPicker,
+  switchFromForm,
   TASK_MODELS,
 } from "./model-picker.ts";
 import { noIndependentReason, selectedCheckerIndex, snapshotLine, type ModelCredential, type ModelPolicyLayer, type RunModelConfig } from "./models.ts";
@@ -208,7 +209,7 @@ test("the session header's snapshot line: harness, maker, checker, key source", 
   const line = snapshotLine(config)!;
   assert.equal(line.text, "OpenAI's Codex CLI · gpt-5-codex · checked by claude-opus-4-1 · mixed keys");
   assert.match(line.title, /key “prod”/);
-  assert.match(line.title, /Changing models is a new run/);
+  assert.match(line.title, /Chosen when the run started/);
   assert.equal(snapshotLine(null), null);
   assert.equal(snapshotLine({ ...config, checker: [], maker: { ...config.maker, keySource: "orqon", worker: undefined } })!.text, "the default agent · gpt-5-codex · no checker · Windkeel-managed keys");
 });
@@ -232,4 +233,33 @@ test("the header names the checker verification will use, not checker[0] when th
   const none = { ...config, checker: [config.checker[0]!] };
   assert.equal(selectedCheckerIndex(none), -1);
   assert.equal(snapshotLine(none)!.text, "OpenAI's Codex CLI · gpt-5-codex · no independent checker · Windkeel-managed keys");
+});
+
+test("switching a running task: a model keeps the checker unless one is named; a preset brings its own", () => {
+  const picker = buildPicker(policy(), creds);
+  const of = (fields: Record<string, string>) => {
+    const form = new FormData();
+    for (const [k, v] of Object.entries(fields)) form.set(k, v);
+    return switchFromForm(form, picker);
+  };
+  assert.deepEqual(of({ maker: `${OPENAI}|openai|gpt-5` }), { models: { maker: { model: "gpt-5", credentialId: OPENAI } } });
+  assert.deepEqual(of({ maker: "preset:pre-fast" }), {
+    models: { maker: { model: "gpt-5-mini", provider: "openai", credentialId: null }, checker: [{ model: "anthropic/claude-sonnet-4.5", credentialId: ROUTER }] },
+  });
+  assert.ok("problem" in of({ maker: "" }));
+  assert.ok("problem" in of({ maker: `${OPENAI}|openai|gpt-5`, checker: "gone" }));
+});
+
+test("after a switch the checker shown is independent of the earlier makers too", () => {
+  const c = (vendor: string, model: string) => ({ provider: vendor === "google" ? "openrouter" : vendor, vendor, model, keySource: "orqon" as const, source: "operator" as const });
+  const config: RunModelConfig = {
+    version: 1,
+    maker: c("openai", "gpt-5"),
+    checker: [c("anthropic", "claude-sonnet-4-5"), c("google", "google/gemini-2.5-pro")],
+    earlierMakers: [c("anthropic", "claude-opus-4-1")],
+    resolvedAt: "",
+    policyIds: [],
+  };
+  assert.equal(selectedCheckerIndex(config), 1);
+  assert.match(snapshotLine(config)!.title, /claude-opus-4-1 worked on it first/);
 });

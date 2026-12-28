@@ -46,6 +46,14 @@ export const REMOTE_USAGE = `windkeel runs [--status <STATE>] [--repo <uuid>] [-
       session, and a turn cannot start while one is running. So it lands at the next turn
       boundary — the rest of the current turn plus up to one poll interval.
 
+  windkeel switch-model <run-id> --maker-model <model> [--provider <id>]
+               [--credential <id>] [--harness <id>] [--checker-model <model>]
+               [--checker-provider <id>] [--checker-credential <id>]
+      Continue a working run on another model. The current model finishes its turn and its
+      work is kept; the new one starts from there. The provider and key are the current
+      ones unless you name others. The checker must be from another vendor than every
+      model that worked on the run: name a third vendor's with --checker-model if not.
+
   windkeel messages <run-id> [--json]
       Everything said to a run, and whether the maker heard it: delivered, queued,
       undeliverable (with the reason), or superseded — the run ended first.
@@ -622,7 +630,7 @@ export async function whoamiCommand(
   return health.ok ? 0 : 1;
 }
 
-async function reportAck(
+export async function reportAck(
   io: RemoteIo,
   act: () => Promise<CommandAck>,
   verb: string,

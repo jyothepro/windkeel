@@ -136,6 +136,7 @@ export type RouteName =
   | "createModelPreset"
   | "updateModelPreset"
   | "deleteModelPreset"
+  | "switchRunModel"
   | "takeoverRun"
   | "submitRun"
   | "handbackRun"
@@ -250,6 +251,7 @@ export const ROUTES: readonly RouteDefinition[] = [
   { method: "GET", pattern: "/v1/runs/:runId/evidence/*path", name: "runEvidenceFile", ...READ },
   { method: "GET", pattern: "/v1/runs/:runId/messages", name: "runMessages", ...READ },
   { method: "POST", pattern: "/v1/runs/:runId/messages", name: "sendRunMessage", ...WRITE },
+  { method: "POST", pattern: "/v1/runs/:runId/model", name: "switchRunModel", ...WRITE },
   { method: "POST", pattern: "/v1/runs/:runId/approve", name: "approveRun", ...WRITE, permission: "runs.approve" },
   { method: "POST", pattern: "/v1/runs/:runId/cancel", name: "cancelRun", ...WRITE },
   { method: "POST", pattern: "/v1/runs/:runId/fix", name: "fixRun", ...WRITE },

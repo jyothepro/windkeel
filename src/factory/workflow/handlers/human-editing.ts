@@ -31,7 +31,12 @@ import { acquireWorkspaceHandle } from "./attach-workspace.js";
 import { makerWorkspaceOf } from "./maker-workspace.js";
 import { captureCandidate, gitCredentialInstallerFor, gitCredentialsFor } from "./candidate-capture.js";
 import { continues, ends, settleStage, type StageResult } from "./loop-exit.js";
-import { resolveRepairSession } from "../session-registry.js";
+import type { WorkerSession } from "../../../worker/adapter.js";
+import { latestAppliedSwitch } from "../../model-switch.js";
+import { startSwitchedTurn, switchWaiting } from "../model-switch-flow.js";
+import { makerKnowledge } from "../knowledge-flow.js";
+import { coldStartPrompt } from "./cold-start-prompt.js";
+import { resolveRepairSession, type HeldSession } from "../session-registry.js";
 import { clearSessionProgress, loadSessionProgress } from "./session-progress.js";
 import { pollOutcome, pollSession } from "./session-turn.js";
 import { makerRouteFor, MakerRouteError, noteUnavailableMcpServers } from "../maker-route.js";
@@ -306,9 +311,14 @@ export async function resumeAfterHandback(
       stopReason: "error",
     });
   }
-  const resolved = await resolveRepairSession(deps, runId, handle);
-  if (!resolved.held) return ends(resolved.outcome!);
-  const held = resolved.held;
+  const change = await latestAppliedSwitch(pool, runId);
+  const switchedTurn = change && !change.agentRunId ? change : null;
+  let held: HeldSession | undefined;
+  if (!switchedTurn) {
+    const resolved = await resolveRepairSession(deps, runId, handle);
+    if (!resolved.held) return ends(resolved.outcome!);
+    held = resolved.held;
+  }
 
   const rails = await enforceSpendAndTimeRails(pool, runId);
   if (rails.stopped) return ends({ kind: "settled", observed: context.state, note: `rails: ${rails.reason}` });
@@ -317,20 +327,23 @@ export async function resumeAfterHandback(
   let makerRoute;
   try {
     makerRoute = await makerRouteFor(deps, runId);
-    worker.useRoute?.(held.session, makerRoute.route);
+    if (held) worker.useRoute?.(held.session, makerRoute.route);
   } catch (error) {
     if (!(error instanceof MakerRouteError)) throw error;
     return ends({ kind: "transition", to: "FAILED", reason: error.message, stopReason: "model_policy" });
   }
   const route = makerRoute.route;
   const implementer = (await listAgentRuns(pool, runId)).find((r) => r.role === "implementer");
+  const maker = change || !implementer ? makerRoute : implementer;
+  const task = await getEngineeringTask(pool, (await getEngineeringRun(pool, runId))!.taskId);
+  let turn: WorkerSession | undefined = held?.session;
   const inFlight = session.resumeAgentRunId ? await loadSessionProgress(pool, session.resumeAgentRunId) : null;
   let agentRunId = session.resumeAgentRunId;
   if (!agentRunId || !inFlight) {
     const created = await insertAgentRun(pool, {
       engineeringRunId: runId,
-      workerType: implementer?.workerType ?? makerRoute.workerType,
-      model: implementer?.model ?? makerRoute.model,
+      workerType: maker.workerType,
+      model: maker.model,
       role: "implementer",
       tokenUsage: null,
     });
@@ -339,9 +352,27 @@ export async function resumeAfterHandback(
     await updateHumanSession(pool, session.id, { resumeAgentRunId: agentRunId });
     await noteUnavailableMcpServers(deps, runId, agentRunId, makerRoute);
 
-    const claimed = await claimPendingGuidance(pool, runId);
+    const claimed = switchedTurn ? [] : await claimPendingGuidance(pool, runId);
     try {
-      await worker.send(held.session, { text: handbackTurnText(session, claimed.length ? renderGuidance(claimed) : null) });
+      if (switchedTurn) {
+        turn = await startSwitchedTurn(deps, {
+          engineeringRunId: runId,
+          change: switchedTurn,
+          agentRunId,
+          handle,
+          route: makerRoute,
+          prompt: await coldStartPrompt(deps, {
+            engineeringRunId: runId,
+            task: task!,
+            handle,
+            route: makerRoute,
+            knowledge: await makerKnowledge(deps, runId, task!),
+          }),
+          next: { text: handbackTurnText(session, null) },
+        });
+      } else {
+        await worker.send(held!.session, { text: handbackTurnText(session, claimed.length ? renderGuidance(claimed) : null) });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       await updateAgentRun(pool, agentRunId, { completedAt: new Date(), result: { outcome: "failed", error: message, phase: "send" }, modelCost: 0 });
@@ -350,12 +381,12 @@ export async function resumeAfterHandback(
     if (claimed.length) await markGuidanceDelivered(pool, claimed.map((c) => c.id));
   }
 
-  const task = await getEngineeringTask(pool, (await getEngineeringRun(pool, runId))!.taskId);
-  const poll = await pollSession(deps, context, held.session, agentRunId);
+  if (!turn) throw new Error(`hand back: run ${runId} has no session for agent run ${agentRunId}`);
+  const poll = await pollSession(deps, context, turn, agentRunId);
   if (!poll.finished) return continues(pollOutcome(deps));
   const summary = poll.summary;
-  const result = await worker.result(held.session);
-  const usd = modelCostUsd(result.usage, pricingFor(implementer?.model ?? makerRoute.model, config.modelPricing));
+  const result = await worker.result(turn);
+  const usd = modelCostUsd(result.usage, pricingFor(maker.model, config.modelPricing));
   await updateAgentRun(pool, agentRunId, { completedAt: new Date(), result: { ...summary, outcome: result.outcome }, tokenUsage: result.usage ?? null, modelCost: usd });
   await clearSessionProgress(pool, agentRunId);
   await recordCost(pool, {
@@ -368,7 +399,7 @@ export async function resumeAfterHandback(
     usd,
     keySource: makerRoute.keySource,
     credentialId: makerRoute.credential?.id ?? null,
-    model: implementer?.model ?? makerRoute.model,
+    model: maker.model,
   });
   if (summary.stoppedBy || (await context.isCancellationRequested())) {
     return ends({ kind: "settled", observed: context.state, note: `stopped after the hand back: ${summary.stoppedBy ?? "cancellation"}` });
@@ -395,6 +426,9 @@ export async function resumeAfterHandback(
   const sha = candidate.candidateSha ?? session.commits[session.commits.length - 1]?.sha ?? null;
   await updateAgentRun(pool, agentRunId, { result: { ...summary, outcome: result.outcome, candidate: { ...candidate, candidateSha: sha } } });
   await updateHumanSession(pool, session.id, { resumedAt: new Date() });
+  if (sha && (await switchWaiting(deps, runId))) {
+    return continues({ kind: "poll", afterMs: 0, reason: `${maker.model} finished its turn; the run is switching models before anything is verified` });
+  }
   return continues(await makerTurnDestination(deps, runId, "IMPLEMENTING", sha, {
     kind: "transition",
     to: "VERIFYING",
