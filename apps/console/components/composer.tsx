@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { guide } from "../app/(console)/runs/[id]/actions.ts";
+import { appendTranscript } from "../lib/dictation.ts";
+import { DictationButton } from "./dictation-button.tsx";
 
 export function Composer({ runId, closedReason }: { runId: string; closedReason: string | null }) {
   const [text, setText] = useState("");
@@ -53,6 +55,7 @@ export function Composer({ runId, closedReason }: { runId: string; closedReason:
           }}
         />
         <div className="oq-composer__toolbar">
+          <DictationButton onTranscript={(spoken) => setText((current) => appendTranscript(current, spoken))} />
           <span className="oq-composer__spacer" />
           <button type="submit" className="oq-button oq-button--primary oq-button--sm" aria-busy={pending} disabled={pending || !text.trim()}>
             Send <span className="oq-button__hint">⌘↵</span>
