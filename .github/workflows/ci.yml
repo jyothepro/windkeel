@@ -95,6 +95,27 @@ jobs:
           sudo tar -xzf /tmp/gitleaks.tar.gz -C /usr/local/bin gitleaks
           gitleaks version
 
+      # test/security-scanner-config.test.js runs the real osv-scanner and semgrep. They go in a
+      # directory only that file adds to its PATH; on the job's PATH, every test that runs the
+      # security stage would call both over the network. Same releases as the sandbox installs
+      # (src/sandbox/system-tools.ts), which that test file checks.
+      - name: Install osv-scanner and semgrep
+        env:
+          OSV_SCANNER_VERSION: 2.0.2
+          OSV_SCANNER_SHA256: 3abcfd7126c453a00421487e721b296e0cb68085bd431d6cef60872774170fc8
+          SEMGREP_VERSION: 1.177.0
+        run: |
+          bin="$RUNNER_TEMP/scanners"
+          mkdir -p "$bin"
+          curl -sSfL --retry 3 -o "$bin/osv-scanner" \
+            "https://github.com/google/osv-scanner/releases/download/v${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  $bin/osv-scanner" | sha256sum --check
+          chmod +x "$bin/osv-scanner"
+          PIPX_BIN_DIR="$bin" pipx install "semgrep==${SEMGREP_VERSION}"
+          "$bin/osv-scanner" --version
+          "$bin/semgrep" --version
+          echo "WINDKEEL_TEST_SCANNER_BIN=$bin" >> "$GITHUB_ENV"
+
       - run: npm run arch:check
       - run: npm run invariant:check
       - run: npm run lint
@@ -152,8 +173,8 @@ jobs:
 
   # The sandbox-backed tests (test/sandbox-vercel.test.js), against a real Vercel Sandbox. They
   # need the Vercel credentials, so they run only on a push to main: code a person reviewed and
-  # merged, never a pull request's head (ORQ-03). The secrets sit on the test step alone, not on
-  # checkout, npm ci or the build.
+  # merged, never a pull request's head (ORQ-03). The secrets sit on the check
+  # that they exist and on the test step, not on checkout, npm ci or the build.
   sandbox:
     runs-on: ubuntu-latest
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -164,6 +185,21 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
+      # Setup, once: docs/running-the-factory.md, "Sandbox tests in CI".
+      - name: Check the secrets are configured
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          missing=""
+          for name in VERCEL_TOKEN VERCEL_TEAM_ID VERCEL_PROJECT_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not set:$missing; see docs/running-the-factory.md (Sandbox tests in CI)"
+            exit 1
+          fi
       - run: npm ci
       # Saves the Chromium download on main, where every pull request's `checks` run can restore
       # it (a cache saved by one pull request is visible only to that pull request).

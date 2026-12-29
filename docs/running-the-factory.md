@@ -363,6 +363,21 @@ The fix in every case is the same: run the `migrate` workflow (or `npm run db:mi
 production URL). The workflow runtime (`/.well-known/workflow/v1/*`) is built by the Workflow SDK
 and is not guarded; its steps reach the database only for runs the guarded routes started.
 
+## Sandbox tests in CI
+
+On every push to `main`, the `sandbox` job in `.github/workflows/ci.yml` runs
+`test/sandbox-vercel.test.js` against real Vercel Sandboxes, and fails if any of it skips. Pull
+requests never run it, because they hold no secrets.
+
+**Setup, once** (a person with admin on the repository), three repository secrets:
+
+- `VERCEL_TOKEN`: a Vercel access token scoped to the team that owns the project.
+- `VERCEL_TEAM_ID`: that team's id (`team_…`).
+- `VERCEL_PROJECT_ID`: the id (`prj_…`) of the project to create sandboxes in. Use `orqon-sandbox`,
+  not a project that serves traffic.
+
+Then re-run the failed `sandbox` job on the latest `main` run.
+
 ## What it costs your database
 
 Two pools per warm instance: the stage graph's and the provider's, bounded at `DEPLOYED_POOL_MAX`
