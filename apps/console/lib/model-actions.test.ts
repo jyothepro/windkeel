@@ -4,7 +4,7 @@ import * as actions from "./model-actions.ts";
 import { ApiError } from "./http.ts";
 import type { ModelCredential, ModelsApi } from "./models.ts";
 
-const KEY = "sk-proj-Zx9QqRt7vB2mN4pL8sW1yH6jD3fA5gC0";
+const KEY = `sk-proj-${"fake".repeat(7)}-end`;
 
 const credential = (fields: Partial<ModelCredential> = {}): ModelCredential => ({
   id: "11111111-1111-4111-8111-111111111111",
@@ -55,7 +55,7 @@ test("adding a key sends it once and answers with the label, last four and the c
   assert.deepEqual(calls[0], { name: "createCredential", args: ["org-1", { provider: "openrouter", label: "router", value: KEY }] });
   assert.ok(!JSON.stringify(res).includes(KEY), "the key is in no answer");
   assert.ok(!("secret" in res), "nothing is shown once: there is nothing to show");
-  assert.match(res.ok ? (res.message ?? "") : "", /“router” \(…5gC0\)\. Windkeel is checking it/);
+  assert.match(res.ok ? (res.message ?? "") : "", /“router” \(…-end\)\. Windkeel is checking it/);
 });
 
 test("a key form is checked before the API is asked", async () => {

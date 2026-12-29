@@ -703,7 +703,7 @@ export function environment(repositoryId: string): RepositoryEnvironment {
     id: "7e1a9c40-0000-4000-8000-000000000001",
     status: "ready" as const,
     sandboxProvider: "vercel",
-    cacheKey: "3f9c2a7be1d04c55a6e2f7b81c0d9e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d",
+    cacheKey: "7e1a".repeat(16),
     baseSha: "9d2f0c4a7be1d04c55a6e2f7b81c0d9e4f3a2b1c",
     sizeBytes: 812_000_000,
     detail: "package-lock.json → npm ci (with repository secrets: NPM_TOKEN); setup ran bootstrap; secret scan clean over 1 secret(s)",
