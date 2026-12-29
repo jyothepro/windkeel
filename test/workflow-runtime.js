@@ -143,9 +143,18 @@ refusal.unref();
 /** Where `WORKFLOW_LOCAL_BASE_URL` points whenever no runtime is running. */
 export const NOT_STARTED_BASE_URL = `http://127.0.0.1:${refusal.address().port}`;
 
-/** Never unset: an unset value is what lets the SDK go looking for a port of its own. */
+/**
+ * Never unset: an unset value is what lets the SDK go looking for a port of its own. The SDK builds
+ * webhook URLs from `PORT` alone, and without it probes every port this process listens on, which
+ * puts health checks into the request logs of the suites' stub servers.
+ */
+function pointTransportAt(baseUrl) {
+  process.env["WORKFLOW_LOCAL_BASE_URL"] = baseUrl;
+  process.env["PORT"] = new URL(baseUrl).port;
+}
+
 function releaseTransport() {
-  process.env["WORKFLOW_LOCAL_BASE_URL"] = NOT_STARTED_BASE_URL;
+  pointTransportAt(NOT_STARTED_BASE_URL);
 }
 releaseTransport();
 
@@ -223,7 +232,7 @@ export function workflowRuntime() {
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
     port = server.address().port;
     const baseUrl = `http://127.0.0.1:${port}`;
-    process.env["WORKFLOW_LOCAL_BASE_URL"] = baseUrl;
+    pointTransportAt(baseUrl);
 
     const world = createWorld({ dataDir, baseUrl, recoverActiveRuns: false });
     return { world, server };
