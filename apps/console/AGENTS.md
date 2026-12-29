@@ -11,11 +11,3 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 ## Speed budget
 
 `npm run test:budget -w @windkeel/console` (after `npm run build -w @windkeel/console`) measures the server render p95 and gzipped JavaScript of the inbox, run list, run page and new-task form against `next start` with fixture data. CI fails when a route goes over `latency-budget.json`. Raise a budget only on purpose, in the same PR that needs it.
-
-<!-- BEGIN:nextjs-agent-upgrade -->
-
-## Next.js upgrade reminders
-
-Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
-
-<!-- END:nextjs-agent-upgrade -->
