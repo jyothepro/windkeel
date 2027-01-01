@@ -119,5 +119,16 @@
     "pg": "^8.23.1",
     "workflow": "^5.3.0"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "@oclif/core": {
+      "minimatch": "^11.0.31"
+    },
+    "@vercel/queue": {
+      "minimatch": "^11.0.31"
+    },
+    "@vercel/cli-config": {
+      "zod": "^4.6.7"
+    }
+  }
 }
