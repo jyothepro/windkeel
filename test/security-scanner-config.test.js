@@ -8,19 +8,26 @@
  * that suppresses it used to scan clean.
  *
  * The real-tool tests plant exactly that and are gated per scanner, as
- * `security-planted-secret.test.js` is: CI's image carries none of the three, and a test that
- * passed without the tool would prove nothing. The argv test below always runs.
+ * `security-planted-secret.test.js` is: a test that passed without the tool would prove nothing.
+ * The argv test below always runs.
+ *
+ * CI installs osv-scanner and semgrep into `WINDKEEL_TEST_SCANNER_BIN`, not onto the job's PATH:
+ * there, every other test that runs the security stage would call both over the network. Test
+ * files are separate processes, so the PATH change below reaches this file alone.
  */
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { LocalExecutionEnvironment } from "@windkeel/verification/exec/local.js";
 import { scannerAssets } from "@windkeel/verification/stages/scanner-assets.js";
 import { runSecurity } from "@windkeel/verification/stages/security.js";
-import { tempDir } from "./helpers.js";
+import { repoRoot, tempDir } from "./helpers.js";
+
+const scannerBin = process.env.WINDKEEL_TEST_SCANNER_BIN;
+if (scannerBin) process.env.PATH = `${scannerBin}${delimiter}${process.env.PATH}`;
 
 const has = (cmd, args) => spawnSync(cmd, args, { encoding: "utf8" }).status === 0;
 const skipUnless = (tool, args) => (has(tool, args) ? false : `${tool} is not installed on this runner`);
@@ -175,4 +182,17 @@ test("every scanner is pointed at Gate-owned configuration, never at a file in t
   const [first, second] = scan("semgrep").map((c) => flag(c.args, "--x-semgrepignore-filename"));
   assert.match(first, /^\.windkeel-semgrepignore-[0-9a-f]{24}$/);
   assert.notEqual(first, second, "a fresh name per scan, so no tree can carry one in advance");
+});
+
+test("CI tests the osv-scanner and semgrep releases the sandbox installs", () => {
+  const workflow = readFileSync(join(repoRoot, ".github", "workflows", "ci.yml"), "utf8");
+  const installer = readFileSync(join(repoRoot, "src", "sandbox", "system-tools.ts"), "utf8");
+  const osv = /tool: "osv-scanner",\s+version: "([^"]+)",[\s\S]*?sha256: "([0-9a-f]{64})"/.exec(installer);
+  const semgrep = /SEMGREP_VERSION = "([^"]+)"/.exec(installer);
+  assert.ok(osv && semgrep, "the installer still pins both scanners");
+
+  const pinned = (name) => new RegExp(`^ +${name}: (\\S+)$`, "m").exec(workflow)?.[1];
+  assert.equal(pinned("OSV_SCANNER_VERSION"), osv[1]);
+  assert.equal(pinned("OSV_SCANNER_SHA256"), osv[2]);
+  assert.equal(pinned("SEMGREP_VERSION"), semgrep[1]);
 });

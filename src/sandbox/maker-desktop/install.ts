@@ -8,6 +8,7 @@ export const MAKER_DESKTOP_PACKAGES: readonly string[] = [
   "openbox",
   "xdotool",
   "wmctrl",
+  "x11-utils",
   "scrot",
   "libgl1-mesa-dri",
   "fonts-dejavu-core",

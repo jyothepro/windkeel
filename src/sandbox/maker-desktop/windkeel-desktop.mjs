@@ -224,10 +224,10 @@ function windowsOf(state) {
   return listed.stdout.split("\n").flatMap((line) => {
     const m = /^(0x[0-9a-f]+)\s+(-?\d+)\s+\S+ ?(.*)$/.exec(line);
     if (!m) return [];
-    const geometry = tool(state, "xdotool", ["getwindowgeometry", "--shell", String(Number(m[1]))]);
-    if (geometry.status !== 0) return [];
-    const at = Object.fromEntries(geometry.stdout.split("\n").map((l) => l.split("=")));
-    return [{ id: m[1], title: cut(m[3]), x: Number(at.X), y: Number(at.Y), width: Number(at.WIDTH), height: Number(at.HEIGHT) }];
+    const info = tool(state, "xwininfo", ["-id", m[1]]);
+    if (info.status !== 0) return [];
+    const read = (label) => Number(new RegExp(`^ *${label}: +(-?\\d+)`, "m").exec(info.stdout)?.[1]);
+    return [{ id: m[1], title: cut(m[3]), x: read("Absolute upper-left X"), y: read("Absolute upper-left Y"), width: read("Width"), height: read("Height") }];
   });
 }
 

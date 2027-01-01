@@ -17,7 +17,7 @@ about verification.**
 - §1 — **Opt-in per repository.** `makerDesktop` in `windkeel.config.json` (`enabled`, `startCommand`,
   `screen`) turns it on. It is off otherwise, because it costs an install on every run. The operator's
   kill switch is `WINDKEEL_MAKER_DESKTOP=off`.
-- §2 — **What it is.** Xvfb, openbox, xdotool, wmctrl and scrot, installed with apt in the *install* phase,
+- §2 — **What it is.** Xvfb, openbox, xdotool, wmctrl, xwininfo and scrot, installed with apt in the *install* phase,
   and `windkeel-desktop`, a sandbox-local helper the maker calls from its shell. It works the same with
   every harness, because it needs only a shell and a way to open a PNG.
 - §3 — **Egress is unchanged.** The install phase adds only the distribution's package hosts. Apps run in

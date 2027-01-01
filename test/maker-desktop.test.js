@@ -27,7 +27,7 @@ import { createMigratedDatabase, dropMigratedDatabase } from "./migrated-db.js";
 
 const HELPER = join(repoRoot, "src", "sandbox", "maker-desktop", "windkeel-desktop.mjs");
 const PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
-const TOOLS = ["Xvfb", "openbox", "xdotool", "wmctrl", "scrot", "xterm"];
+const TOOLS = ["Xvfb", "openbox", "xdotool", "wmctrl", "xwininfo", "scrot", "xterm"];
 const missing = TOOLS.filter((t) => spawnSync("sh", ["-c", `command -v ${t}`]).status !== 0);
 const desktopSkip = missing.length ? `the desktop tools are not installed: ${missing.join(", ")}` : false;
 
@@ -74,9 +74,11 @@ test("the maker starts an app, types into it, clicks it and keeps a screenshot",
     d.ok("key", "Return");
     assert.equal(await eventually(() => existsSync(`${typed}.ready`) && readFileSync(typed, "utf8"), "the typed line"), "héllo $(world) --look");
 
-    d.ok("click", String(x + Math.floor(width / 2)), String(y + Math.floor(height / 2)));
+    assert.ok(width > 0 && height > 0);
+    d.ok("click", String(x + 5), String(y + 8));
     const report = await eventually(() => existsSync(clicked) && readFileSync(clicked).length === 6 && readFileSync(clicked), "the click");
     assert.equal(report.subarray(0, 4).toString("latin1"), "\u001b[M ", "a left-button press reached the app");
+    assert.deepEqual([...report.subarray(4, 6)], [33, 33], "aimed from the reported position, it landed on the first column and row");
 
     assert.match(d.ok("windows"), /Form/);
     assert.match(d.ok("screenshot", "--name", "../form filled"), /not verification evidence/);
