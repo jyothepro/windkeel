@@ -185,21 +185,6 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: 22
-      # Setup, once: docs/running-the-factory.md, "Sandbox tests in CI".
-      - name: Check the secrets are configured
-        env:
-          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
-          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: |
-          missing=""
-          for name in VERCEL_TOKEN VERCEL_TEAM_ID VERCEL_PROJECT_ID; do
-            [ -n "${!name}" ] || missing="$missing $name"
-          done
-          if [ -n "$missing" ]; then
-            echo "::error::Not set:$missing; see docs/running-the-factory.md (Sandbox tests in CI)"
-            exit 1
-          fi
       - run: npm ci
       # Saves the Chromium download on main, where every pull request's `checks` run can restore
       # it (a cache saved by one pull request is visible only to that pull request).
@@ -221,6 +206,22 @@ jobs:
         with:
           path: ~/.cache/ms-playwright
           key: chromium-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      # Setup, once: docs/running-the-factory.md, "Sandbox tests in CI". After the Chromium
+      # cache is saved, because pull requests restore it whether or not the secrets exist.
+      - name: Check the secrets are configured
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          VERCEL_TEAM_ID: ${{ secrets.VERCEL_TEAM_ID }}
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+        run: |
+          missing=""
+          for name in VERCEL_TOKEN VERCEL_TEAM_ID VERCEL_PROJECT_ID; do
+            [ -n "${!name}" ] || missing="$missing $name"
+          done
+          if [ -n "$missing" ]; then
+            echo "::error::Not set:$missing; see docs/running-the-factory.md (Sandbox tests in CI)"
+            exit 1
+          fi
       - run: npm run build
       - name: Sandbox-backed tests
         env:
